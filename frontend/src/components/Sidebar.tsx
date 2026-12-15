@@ -1,12 +1,15 @@
 import {
   BarChart3,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   FileText,
   House,
   Info,
   LayoutDashboard,
 } from 'lucide-react'
+import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import logo from '../assets/logo.png'
 
@@ -21,49 +24,98 @@ const menuItems = [
 ]
 
 function Sidebar() {
+  const [collapsed, setCollapsed] = useState(false)
+
   return (
-    <aside className="flex w-[clamp(9rem,18vw,13rem)] shrink-0 flex-col border-r border-blue-100 bg-gradient-to-b from-white to-blue-50 p-2 sm:p-3">
+    <aside
+      className={`flex shrink-0 flex-col border-r border-blue-100 bg-gradient-to-b from-white to-blue-50 transition-[width] duration-100 ease-in-out ${
+        collapsed ? 'w-20 p-2' : 'w-[clamp(9rem,18vw,13rem)] p-2 sm:p-3'
+      }`}
+    >
       <Link
         aria-label="Aprende+ PT - Início"
-        className="mb-6 flex min-h-16 items-center gap-2 rounded-lg bg-white px-1.5 sm:gap-2.5 sm:px-2"
+        className={`mb-2 flex min-h-16 items-center rounded-lg bg-white ${
+          collapsed ? 'justify-center px-0' : 'gap-2 px-1.5 sm:gap-2.5 sm:px-2'
+        }`}
         to="/"
       >
         <img
           alt=""
-          className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14"
+          className={`shrink-0 object-contain ${
+            collapsed ? 'h-10 w-10' : 'h-12 w-12 sm:h-14 sm:w-14'
+          }`}
           src={logo}
         />
-        <span className="whitespace-nowrap text-[11px] font-bold tracking-tight text-blue-950 sm:text-base">
-          Aprende<span className="text-amber-500">+</span> PT
-        </span>
+        {!collapsed && (
+          <span className="whitespace-nowrap text-[11px] font-bold tracking-tight text-blue-950 sm:text-base">
+            Aprende<span className="text-amber-500">+</span> PT
+          </span>
+        )}
       </Link>
 
-      <nav aria-label="Navegação principal" className="flex-1">
+      <button
+        aria-controls="primary-navigation"
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
+        className={`mb-7 flex min-h-9 items-center rounded-lg text-blue-950 transition-colors hover:bg-[#0055CC]/10 hover:text-[#0055CC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0878F9] ${
+          collapsed ? 'w-full justify-center px-0' : 'gap-2 px-2'
+        }`}
+        onClick={() => setCollapsed(!collapsed)}
+        title={collapsed ? 'Expandir menu' : undefined}
+        type="button"
+      >
+        {collapsed ? (
+          <ChevronRight aria-hidden="true" size={18} />
+        ) : (
+          <ChevronLeft aria-hidden="true" size={18} />
+        )}
+        {!collapsed && <span className="text-xs font-medium">Recolher menu</span>}
+      </button>
+
+      <nav
+        aria-label="Navegação principal"
+        className="flex-1"
+        id="primary-navigation"
+      >
         <ul className="space-y-1 text-[10px] font-medium sm:text-xs">
           {menuItems.map(({ label, to, Icon }) => (
             <li key={label}>
               {to ? (
                 <NavLink
+                  title={collapsed ? label : undefined}
                   className={({ isActive }) =>
-                    `flex min-h-9 items-center gap-1.5 rounded-lg pl-3 pr-1.5 transition-colors duration-150 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0878F9] sm:gap-2 sm:pl-3.5 sm:pr-2 ${
+                    [
+                      'flex min-h-9 items-center rounded-lg transition-colors duration-150 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0878F9]',
+                      collapsed
+                        ? 'w-full justify-center px-0'
+                        : 'gap-1.5 pl-3 pr-1.5 sm:gap-2 sm:pl-3.5 sm:pr-2',
                       isActive
                         ? 'bg-[#0055CC]/10 text-[#0055CC]'
-                        : 'text-blue-950 hover:bg-[#0055CC]/10 hover:text-[#0055CC]'
-                    }`
+                        : 'text-blue-950 hover:bg-[#0055CC]/10 hover:text-[#0055CC]',
+                    ].join(' ')
                   }
                   end={to === '/'}
                   to={to}
                 >
                   <Icon aria-hidden="true" className="shrink-0" size={14} />
-                  <span className="whitespace-nowrap">{label}</span>
+                  <span className={collapsed ? 'sr-only' : 'whitespace-nowrap'}>
+                    {label}
+                  </span>
                 </NavLink>
               ) : (
                 <span
                   aria-disabled="true"
-                  className="flex min-h-9 items-center gap-1.5 rounded-lg pl-3 pr-1.5 text-blue-950 sm:gap-2 sm:pl-3.5 sm:pr-2"
+                  className={`flex min-h-9 items-center rounded-lg text-blue-950 ${
+                    collapsed
+                      ? 'w-full justify-center px-0'
+                      : 'gap-1.5 pl-3 pr-1.5 sm:gap-2 sm:pl-3.5 sm:pr-2'
+                  }`}
+                  title={collapsed ? label : undefined}
                 >
                   <Icon aria-hidden="true" className="shrink-0" size={14} />
-                  <span className="whitespace-nowrap">{label}</span>
+                  <span className={collapsed ? 'sr-only' : 'whitespace-nowrap'}>
+                    {label}
+                  </span>
                 </span>
               )}
             </li>
