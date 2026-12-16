@@ -48,7 +48,12 @@ function StudyPlans() {
           </h3>
           <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-blue-800 sm:text-sm">
             Ver Todos
-            <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <span className="group inline-flex">
+              <ArrowRight
+                aria-hidden="true"
+                className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:scale-125 sm:h-4 sm:w-4"
+              />
+            </span>
           </span>
         </div>
 
@@ -56,14 +61,14 @@ function StudyPlans() {
           {plans.map(({ title, description, Icon, cardClass, iconClass }) => (
             <li key={title}>
               <article
-                className={`flex min-h-[112px] items-center gap-3 rounded-2xl border bg-gradient-to-r p-3 sm:gap-4 sm:p-4 ${cardClass}`}
+                className={`flex min-h-[112px] items-center gap-2 rounded-2xl border bg-gradient-to-r p-3 sm:p-4 ${cardClass}`}
               >
                 <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-sm sm:h-12 sm:w-12 ${iconClass}`}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-sm sm:h-9 sm:w-9 ${iconClass}`}
                 >
                   <Icon
                     aria-hidden="true"
-                    className="h-5 w-5 sm:h-6 sm:w-6"
+                    className="h-4 w-4"
                     strokeWidth={2}
                   />
                 </div>
@@ -71,13 +76,13 @@ function StudyPlans() {
                   <h4 className="text-sm font-bold leading-tight text-blue-950 sm:text-base">
                     {title}
                   </h4>
-                  <p className="mt-1 text-xs leading-4 text-blue-800 sm:text-sm sm:leading-5">
+                  <p className="mt-1 text-xs leading-4 text-blue-800 sm:text-[13px] sm:leading-5">
                     {description}
                   </p>
                 </div>
                 <span
                   aria-hidden="true"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/50 text-blue-900"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/50 text-blue-900 transition-transform duration-200 ease-out hover:scale-110"
                 >
                   <ArrowRight className="h-4 w-4" />
                 </span>
