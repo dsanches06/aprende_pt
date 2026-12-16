@@ -1,6 +1,7 @@
 import heroImage from '../assets/hero.png'
 import FeatureHighlights from '../components/FeatureHighlights'
 import FeatureWave from '../components/FeatureWave'
+import StudyPlans from '../components/StudyPlans'
 
 function HomePage() {
   return (
@@ -26,9 +27,9 @@ function HomePage() {
             >
               Aprende<span className="text-amber-500">+</span> PT
             </h1>
-            <p className="mt-3 text-2xl font-bold leading-tight tracking-tight text-blue-950 sm:text-3xl lg:text-[28px]">
+            <h2 className="mt-3 text-2xl font-bold leading-tight tracking-tight text-blue-950 sm:text-3xl lg:text-[28px]">
               Educação Personalizada para Todos
-            </p>
+            </h2>
             <p className="mt-4 text-justify text-sm leading-relaxed text-blue-950/85 sm:text-base">
               Estuda de forma inteligente, com o apoio da IA, e alcança os teus
               objetivos académicos através de planos de estudo personalizados,
@@ -44,6 +45,7 @@ function HomePage() {
           />
         </div>
       </section>
+      <StudyPlans />
       <FeatureWave />
     </div>
   )

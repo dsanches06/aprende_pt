@@ -2,10 +2,10 @@ function FeatureWave() {
   return (
     <div
       aria-hidden="true"
-      className="relative isolate min-h-[126px] flex-1 overflow-hidden bg-gradient-to-b from-white via-blue-50 to-white"
+      className="relative isolate h-[30px] w-full shrink-0 overflow-hidden bg-gradient-to-b from-white via-blue-50 to-white"
     >
       <svg
-        className="pointer-events-none absolute bottom-0 left-0 -z-10 h-full w-full"
+        className="pointer-events-none absolute bottom-0 left-0 -z-10 h-[126px] w-full"
         preserveAspectRatio="none"
         viewBox="0 0 1440 146"
       >
