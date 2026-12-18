@@ -18,8 +18,8 @@ const sources: EducationalSource[] = [
   },
   {
     id: 2,
-    name: "Instituto de Avaliação Educativa (IAVE)",
-    url: "https://iave.pt/provas-e-exames/arquivo/",
+    name: "Instituto de Educação, Qualidade e Avaliação (EduQA)",
+    url: "https://eduqa.pt/arquivo-de-provas-e-exames/",
     documentVersion: null,
     accessType: "reference_only",
     lastUpdated: null,

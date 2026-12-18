@@ -11,8 +11,8 @@ FROM (
             'https://www.dge.mec.pt/aprendizagens-essenciais-ensino-secundario'
         ),
         (
-            'Instituto de Avaliação Educativa (IAVE)',
-            'https://iave.pt/provas-e-exames/arquivo/'
+            'Instituto de Educação, Qualidade e Avaliação (EduQA)',
+            'https://eduqa.pt/arquivo-de-provas-e-exames/'
         ),
         (
             'Estudo Autónomo',

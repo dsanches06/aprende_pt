@@ -1,11 +1,11 @@
 import { createDatabasePool } from "../../database/pool.js";
 import {
-  discoverIaveSource,
-  IAVE_ARCHIVE_URL,
-} from "./connectors/iave.connector.js";
+  discoverEduqaSource,
+  EDUQA_ARCHIVE_URL,
+} from "./connectors/eduqa.connector.js";
 import { runSourceDiscovery } from "./source-discovery.repository.js";
 
-/** Executa a descoberta de metadados do arquivo IAVE. */
+/** Executa a descoberta do arquivo oficial de provas e exames da EduQA. */
 async function main(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
@@ -17,8 +17,8 @@ async function main(): Promise<void> {
     await pool.query("SELECT 1");
     const result = await runSourceDiscovery(
       pool,
-      IAVE_ARCHIVE_URL,
-      discoverIaveSource,
+      EDUQA_ARCHIVE_URL,
+      discoverEduqaSource,
     );
     console.log(JSON.stringify(result, null, 2));
   } finally {
@@ -28,6 +28,6 @@ async function main(): Promise<void> {
 
 // Converte falhas da execução manual num código de saída não nulo.
 main().catch((error: unknown) => {
-  console.error("Falha na descoberta de referências IAVE:", error);
+  console.error("Falha na descoberta de referências EduQA:", error);
   process.exitCode = 1;
 });

@@ -1,0 +1,24 @@
+APRENDE+ PT — PRÓXIMOS PASSOS DO BACKEND
+
+ESTADO ATUAL
+- O backend descobre referências e só transfere PDFs com licença aberta explícita por documento (CC BY, CC BY-SA ou CC0).
+- O texto é extraído por página e guardado em document_pages; o PDF temporário é removido após o processamento.
+- PDFs sem licença comprovada permanecem apenas como referências. PDFs digitalizados sem texto ainda não têm OCR.
+- O IAVE foi substituído pela EduQA no catálogo. A página oficial aponta para um índice S3 cujo robots.txt respondeu 403; a política fail-closed impede consultar esse índice até as regras serem confirmáveis.
+- O acesso ao Estudo Autónomo falhou por timeout; ainda falta validar a ingestão com fontes reais.
+
+PRÓXIMAS ETAPAS
+1. Reavaliar o acesso ao robots.txt do arquivo S3 da EduQA e ao Estudo Autónomo. Não consultar recursos enquanto as regras não puderem ser confirmadas.
+2. Confirmar no índice real da EduQA como cada PDF declara a sua licença aberta. O parser só aceita licença explícita ligada ao PDF ou ao respetivo cartão; sem prova, não transfere o ficheiro.
+3. Executar cada conector com PDFs autorizados e confirmar os registos em documents, document_pages e ingestion_jobs, incluindo o estado de processamento.
+4. Verificar a remoção dos PDFs temporários em execuções reais, tanto após sucesso como após erro, e confirmar que os PDFs sem licença nunca são transferidos.
+5. Implementar OCR para PDFs digitalizados, com Português, depois de validar a extração de PDFs com camada de texto.
+6. Definir o processamento seguinte do texto: divisão em chunks/embeddings e, depois, mapeamento validado para conteúdos, tópicos, exercícios e perguntas.
+7. Preparar a execução em produção: configurar DATABASE_URL e restantes variáveis no Vercel e decidir onde correr tarefas longas de ingestão, separadas dos pedidos HTTP da API.
+8. Fazer deploy e validar health, rotas da API, ligação à base de dados e execução controlada dos trabalhos.
+
+NODE.JS E VERCEL
+- A documentação da Vercel consultada em 18/12/2026 indica Node.js 26.x como versão predefinida para projetos novos, e também suporta 24.x e 22.x.
+- O package.json atual não define engines.node; a versão pode ser escolhida nas definições do projeto Vercel. Se engines.node for adicionado, esse valor sobrepõe-se à escolha no painel.
+- Após estabilizar o projeto, testar build e testes em Node 26 LTS antes de fixar a versão no package.json ou nas definições da Vercel.
+- Documentação: https://vercel.com/docs/functions/runtimes/node-js/node-js-versions
