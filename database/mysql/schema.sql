@@ -128,6 +128,70 @@ CREATE TABLE IF NOT EXISTS documentos (
   DEFAULT CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS paginas_documento (
+    id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    documento_id INT UNSIGNED NOT NULL,
+    numero_pagina INT UNSIGNED NOT NULL,
+    texto_extraido LONGTEXT NOT NULL,
+    metadados JSON NULL,
+    criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_paginas_documento_numero (documento_id, numero_pagina),
+    CONSTRAINT fk_paginas_documento_documentos
+        FOREIGN KEY (documento_id) REFERENCES documentos (id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci
+  COMMENT='Texto extraído e metadados de cada página de um documento.';
+
+CREATE TABLE IF NOT EXISTS tarefas_ingestao (
+    id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    fonte_id INT UNSIGNED NOT NULL,
+    documento_id INT UNSIGNED NULL,
+    tipo_tarefa ENUM('recolha', 'extracao', 'ocr', 'classificacao', 'indexacao') NOT NULL,
+    estado ENUM('pendente', 'em_processamento', 'revisao_necessaria', 'concluida', 'falhou')
+        NOT NULL DEFAULT 'pendente',
+    tentativas SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    modelo_ia VARCHAR(150) NULL,
+    versao_modelo_ia VARCHAR(100) NULL,
+    resultado JSON NULL,
+    mensagem_erro TEXT NULL,
+    criada_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    iniciada_em DATETIME NULL,
+    concluida_em DATETIME NULL,
+    KEY ix_tarefas_ingestao_estado_criada (estado, criada_em),
+    CONSTRAINT fk_tarefas_ingestao_fontes_educativas
+        FOREIGN KEY (fonte_id) REFERENCES fontes_educativas (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_tarefas_ingestao_documentos
+        FOREIGN KEY (documento_id) REFERENCES documentos (id)
+        ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci
+  COMMENT='Estado e histórico do processamento assíncrono de conteúdos educativos.';
+
+CREATE TABLE IF NOT EXISTS objetivos_aprendizagem (
+    id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    subtema_id INT UNSIGNED NOT NULL,
+    pagina_documento_id INT UNSIGNED NULL,
+    codigo VARCHAR(100) NULL,
+    descricao TEXT NOT NULL,
+    ordem_exibicao INT UNSIGNED NOT NULL DEFAULT 0,
+    estado ENUM('pendente', 'validado', 'arquivado') NOT NULL DEFAULT 'pendente',
+    criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_objetivos_aprendizagem_subtema_codigo (subtema_id, codigo),
+    CONSTRAINT fk_objetivos_aprendizagem_subtemas
+        FOREIGN KEY (subtema_id) REFERENCES subtemas (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_objetivos_aprendizagem_paginas_documento
+        FOREIGN KEY (pagina_documento_id) REFERENCES paginas_documento (id)
+        ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci
+  COMMENT='Objetivos curriculares oficiais associados a subtemas e às respetivas fontes.';
+
 CREATE TABLE IF NOT EXISTS conteudos_aprendizagem (
     id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
     subtema_id INT UNSIGNED NOT NULL,
@@ -136,7 +200,8 @@ CREATE TABLE IF NOT EXISTS conteudos_aprendizagem (
     titulo VARCHAR(255) NOT NULL,
     explicacao LONGTEXT NOT NULL,
     exemplos JSON NULL,
-    objetivos_aprendizagem JSON NOT NULL,
+    objetivos_aprendizagem JSON NOT NULL
+        COMMENT 'Objetivos didáticos específicos deste conteúdo.',
     dificuldade ENUM('facil', 'media', 'dificil') NOT NULL,
     estado ENUM('rascunho', 'em_revisao', 'publicado', 'arquivado')
         NOT NULL DEFAULT 'rascunho',
@@ -299,8 +364,90 @@ CREATE TABLE IF NOT EXISTS sessoes_estudo (
   COLLATE utf8mb4_unicode_ci;
 
 /* =========================================================================
-   6. EXERCÍCIOS, PERGUNTAS E AVALIAÇÕES
+   6. EXAMES, EXERCÍCIOS, PERGUNTAS E AVALIAÇÕES
    ========================================================================= */
+
+CREATE TABLE IF NOT EXISTS exames (
+    id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    documento_id INT UNSIGNED NOT NULL,
+    ano_escolar_id INT UNSIGNED NOT NULL,
+    disciplina_id INT UNSIGNED NOT NULL,
+    ano_realizacao YEAR NOT NULL,
+    epoca VARCHAR(50) NULL,
+    titulo VARCHAR(255) NOT NULL,
+    estado ENUM('em_analise', 'revisao_necessaria', 'validado', 'arquivado')
+        NOT NULL DEFAULT 'em_analise',
+    criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_exames_documento_ano_epoca (documento_id, ano_realizacao, epoca),
+    CONSTRAINT fk_exames_documentos
+        FOREIGN KEY (documento_id) REFERENCES documentos (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_exames_anos_escolares
+        FOREIGN KEY (ano_escolar_id) REFERENCES anos_escolares (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_exames_disciplinas
+        FOREIGN KEY (disciplina_id) REFERENCES disciplinas (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS perguntas_exame (
+    id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    exame_id INT UNSIGNED NOT NULL,
+    pagina_documento_id INT UNSIGNED NULL,
+    numero_pergunta VARCHAR(50) NOT NULL,
+    enunciado LONGTEXT NOT NULL,
+    opcoes JSON NULL,
+    tipo_pergunta ENUM('escolha_multipla', 'resposta_aberta', 'verdadeiro_falso', 'outra')
+        NOT NULL DEFAULT 'outra',
+    criterios_classificacao LONGTEXT NULL,
+    resposta_correta JSON NULL,
+    dificuldade ENUM('facil', 'media', 'dificil') NULL,
+    confianca_classificacao DECIMAL(4,3) NULL,
+    evidencia_classificacao TEXT NULL,
+    estado ENUM('pendente', 'revisao_necessaria', 'validada', 'rejeitada')
+        NOT NULL DEFAULT 'pendente',
+    modelo_ia VARCHAR(150) NULL,
+    versao_modelo_ia VARCHAR(100) NULL,
+    criada_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_perguntas_exame_numero (exame_id, numero_pergunta),
+    CONSTRAINT fk_perguntas_exame_exames
+        FOREIGN KEY (exame_id) REFERENCES exames (id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_perguntas_exame_paginas_documento
+        FOREIGN KEY (pagina_documento_id) REFERENCES paginas_documento (id)
+        ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS temas_perguntas_exame (
+    id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    pergunta_exame_id INT UNSIGNED NOT NULL,
+    tema_id INT UNSIGNED NOT NULL,
+    subtema_id INT UNSIGNED NULL,
+    objetivo_aprendizagem_id INT UNSIGNED NULL,
+    confianca DECIMAL(4,3) NOT NULL,
+    evidencia TEXT NOT NULL,
+    criada_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_temas_perguntas_exame_pergunta (pergunta_exame_id),
+    CONSTRAINT fk_temas_perguntas_exame_perguntas
+        FOREIGN KEY (pergunta_exame_id) REFERENCES perguntas_exame (id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_temas_perguntas_exame_temas
+        FOREIGN KEY (tema_id) REFERENCES temas (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_temas_perguntas_exame_subtemas
+        FOREIGN KEY (subtema_id) REFERENCES subtemas (id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT fk_temas_perguntas_exame_objetivos
+        FOREIGN KEY (objetivo_aprendizagem_id) REFERENCES objetivos_aprendizagem (id)
+        ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci
+  COMMENT='Associação entre perguntas de exames, temas, subtemas e objetivos curriculares.';
 
 CREATE TABLE IF NOT EXISTS exercicios (
     id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
