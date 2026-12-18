@@ -1,25 +1,15 @@
 import { createDatabasePool } from "../../database/pool.js";
 import {
-  discoverDgePdfLinks,
   DGE_CURRICULUM_URL,
-  type DiscoveredDocument,
+  discoverDgeSource,
 } from "./connectors/dge.connector.js";
-import type { Pool, PoolClient } from "pg";
+import type { PdfSourceDiscovery } from "./connectors/pdf-source-discovery.js";
+import { runSourceDiscovery } from "./source-discovery.repository.js";
+import type { SourceDiscoveryResult } from "./source-discovery.repository.js";
+import type { Pool } from "pg";
 
-/** Intervalo mínimo entre pedidos consecutivos ao site DGE, conforme robots.txt. */
+/** Intervalo mínimo entre execuções consecutivas do conector DGE. */
 const DGE_REQUEST_INTERVAL_MS = 10_000;
-
-/** Resultado da execução de descoberta da fonte DGE. */
-type DgeDiscoveryResult = {
-  jobId: number;
-  discoveredCount: number;
-  insertedCount: number;
-};
-
-/** Mensagem segura e útil para guardar no registo do trabalho de ingestão. */
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Erro desconhecido na descoberta DGE.";
-}
 
 /** Aguarda o intervalo de rastreio indicado pela DGE desde o último trabalho. */
 async function respectDgeRequestInterval(
@@ -48,73 +38,11 @@ async function respectDgeRequestInterval(
   }
 }
 
-/** Regista os PDFs descobertos como referências sem descarregar os ficheiros. */
-async function insertDocumentReferences(
-  client: PoolClient,
-  sourceId: number,
-  documents: DiscoveredDocument[],
-): Promise<number> {
-  const titles = documents.map((document) => document.title);
-  const urls = documents.map((document) => document.url);
-  const result = await client.query(
-    `INSERT INTO documents (source_id, title, url, mime_type, processing_status)
-     SELECT $1, discovered.title, discovered.url, 'application/pdf', 'pending'
-     FROM unnest($2::text[], $3::text[]) AS discovered(title, url)
-     WHERE NOT EXISTS (
-       SELECT 1
-       FROM documents AS existing
-       WHERE existing.source_id = $1 AND existing.url = discovered.url
-     )`,
-    [sourceId, titles, urls],
-  );
-
-  return result.rowCount ?? 0;
-}
-
-/** Persiste o resultado e o estado final do trabalho numa transação. */
-async function completeDgeJob(
-  pool: Pool,
-  sourceId: number,
-  jobId: number,
-  documents: DiscoveredDocument[],
-): Promise<DgeDiscoveryResult> {
-  const client = await pool.connect();
-
-  try {
-    await client.query("BEGIN");
-    const insertedCount = await insertDocumentReferences(
-      client,
-      sourceId,
-      documents,
-    );
-    const result: DgeDiscoveryResult = {
-      jobId,
-      discoveredCount: documents.length,
-      insertedCount,
-    };
-
-    await client.query(
-      `UPDATE ingestion_jobs
-       SET status = 'completed', result = $1::jsonb, completed_at = CURRENT_TIMESTAMP
-       WHERE id = $2`,
-      [JSON.stringify(result), jobId],
-    );
-    await client.query("COMMIT");
-
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-/** Descobre links PDF DGE e regista-os como documentos pendentes de revisão. */
+/** Descobre e processa PDFs DGE através do repositório partilhado de ingestão. */
 export async function runDgeDiscovery(
   pool: Pool,
-  discover = discoverDgePdfLinks,
-): Promise<DgeDiscoveryResult> {
+  discover: () => Promise<PdfSourceDiscovery> = discoverDgeSource,
+): Promise<SourceDiscoveryResult> {
   const sourceResult = await pool.query<{ id: number }>(
     "SELECT id FROM educational_sources WHERE url = $1",
     [DGE_CURRICULUM_URL],
@@ -126,31 +54,7 @@ export async function runDgeDiscovery(
   }
 
   await respectDgeRequestInterval(pool, sourceId);
-
-  const jobResult = await pool.query<{ id: number }>(
-    `INSERT INTO ingestion_jobs (source_id, job_type, status, started_at)
-     VALUES ($1, 'collection', 'processing', CURRENT_TIMESTAMP)
-     RETURNING id`,
-    [sourceId],
-  );
-  const jobId = jobResult.rows[0]?.id;
-
-  if (jobId === undefined) {
-    throw new Error("Não foi possível criar o trabalho de descoberta DGE.");
-  }
-
-  try {
-    const documents = await discover();
-    return await completeDgeJob(pool, sourceId, jobId, documents);
-  } catch (error) {
-    await pool.query(
-      `UPDATE ingestion_jobs
-       SET status = 'failed', error_message = $1, completed_at = CURRENT_TIMESTAMP
-       WHERE id = $2`,
-      [errorMessage(error), jobId],
-    );
-    throw error;
-  }
+  return runSourceDiscovery(pool, DGE_CURRICULUM_URL, discover);
 }
 
 /** Executa a descoberta DGE e fecha o pool mesmo quando ocorre uma falha. */

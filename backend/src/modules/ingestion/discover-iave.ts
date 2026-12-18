@@ -1,5 +1,8 @@
 import { createDatabasePool } from "../../database/pool.js";
-import { discoverIavePdfLinks, IAVE_ARCHIVE_URL } from "./connectors/iave.connector.js";
+import {
+  discoverIaveSource,
+  IAVE_ARCHIVE_URL,
+} from "./connectors/iave.connector.js";
 import { runSourceDiscovery } from "./source-discovery.repository.js";
 
 /** Executa a descoberta de metadados do arquivo IAVE. */
@@ -15,7 +18,7 @@ async function main(): Promise<void> {
     const result = await runSourceDiscovery(
       pool,
       IAVE_ARCHIVE_URL,
-      discoverIavePdfLinks,
+      discoverIaveSource,
     );
     console.log(JSON.stringify(result, null, 2));
   } finally {

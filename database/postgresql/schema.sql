@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS documents (
     source_id INTEGER,
     title VARCHAR(255) NOT NULL,
     url VARCHAR(2048),
+    license_url VARCHAR(2048),
     storage_path VARCHAR(1024),
     mime_type VARCHAR(100),
     version VARCHAR(100),
@@ -120,6 +121,11 @@ CREATE TABLE IF NOT EXISTS documents (
         FOREIGN KEY (source_id) REFERENCES educational_sources (id)
         ON UPDATE CASCADE ON DELETE SET NULL
 );
+
+ALTER TABLE documents
+    ADD COLUMN IF NOT EXISTS license_url VARCHAR(2048);
+
+COMMENT ON COLUMN documents.license_url IS 'Licença aberta verificada explicitamente para o documento.';
 
 CREATE INDEX IF NOT EXISTS ix_documents_source_id ON documents (source_id);
 

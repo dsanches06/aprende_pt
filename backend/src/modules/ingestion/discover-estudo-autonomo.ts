@@ -1,6 +1,6 @@
 import { createDatabasePool } from "../../database/pool.js";
 import {
-  discoverEstudoAutonomoPdfLinks,
+  discoverEstudoAutonomoSource,
   ESTUDO_AUTONOMO_URL,
 } from "./connectors/estudo-autonomo.connector.js";
 import { runSourceDiscovery } from "./source-discovery.repository.js";
@@ -18,7 +18,7 @@ async function main(): Promise<void> {
     const result = await runSourceDiscovery(
       pool,
       ESTUDO_AUTONOMO_URL,
-      discoverEstudoAutonomoPdfLinks,
+      discoverEstudoAutonomoSource,
     );
     console.log(JSON.stringify(result, null, 2));
   } finally {
