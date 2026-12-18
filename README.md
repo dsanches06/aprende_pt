@@ -4,24 +4,29 @@
 
 ## Backend
 
-O backend inicial usa Node.js, TypeScript e Fastify. Nesta fase, a API disponibiliza um health check e um catálogo inicial de fontes educativas, sem ligação ao PostgreSQL nem recolha automática de conteúdos.
+O backend usa Node.js, TypeScript e Fastify e lê o catálogo de fontes do PostgreSQL. A recolha automática de conteúdos ainda não está ativada.
 
 Para executar:
 
 ```bash
 cd backend
 npm install
+```
+
+Cria `backend/.env` a partir de `backend/.env.example` e substitui `change-me` pela palavra-passe local do utilizador `postgres`. Não guardes a palavra-passe no Git. Depois inicia a API:
+
+```bash
 npm run dev
 ```
 
 Endpoints iniciais:
 
 - `GET /health`
-- `GET /api/v1/sources`
-- `GET /api/v1/sources/:slug`
+- `GET /api/sources`
+- `GET /api/sources/:id`
 
-O catálogo está limitado à DGE, ao IAVE e ao Estudo Autónomo. Cria a base `learn_plus_pt` uma vez, ligado à base `postgres`, com `CREATE DATABASE learn_plus_pt OWNER postgres;`. Depois liga-te a `learn_plus_pt` e executa `database/postgresql/schema.sql`; o esquema cria as tabelas e atualiza os nomes de identificadores da versão anterior, caso necessário. Para registar as referências, executa `database/postgresql/seed.sql`; pode ser repetido sem duplicar os mesmos URLs. `reference_only` indica que se guarda a referência, não uma autorização para copiar o conteúdo.
+O catálogo está limitado à DGE, ao IAVE e ao Estudo Autónomo. Para configurar a base local, cria `learn_plus_pt` ligado à base `postgres` e executa `database/postgresql/schema.sql` e `database/postgresql/seed.sql` ligados a `learn_plus_pt`. `reference_only` indica que se guarda a referência, não uma autorização para copiar o conteúdo.
 
-A recolha automática ainda não está ativada. Será implementada através de conectores específicos por fonte, inicialmente acionados manualmente, depois de verificar as condições de utilização e definir o armazenamento e a validação dos documentos.
+A recolha automática será implementada através de conectores específicos por fonte, inicialmente acionados manualmente, depois de verificar as condições de utilização e definir o armazenamento e a validação dos documentos.
 
 Para validar o backend, executa `npm test` e `npm run build` dentro da pasta `backend`.
