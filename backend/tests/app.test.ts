@@ -6,6 +6,7 @@ import type {
   SourceRepository,
 } from "../src/modules/sources/source.types.js";
 
+/** Fontes de exemplo usadas para testar as rotas sem uma base real. */
 const sources: EducationalSource[] = [
   {
     id: 1,
@@ -33,6 +34,7 @@ const sources: EducationalSource[] = [
   },
 ];
 
+/** Cria um repositório em memória para os testes HTTP isolados. */
 function createTestRepository(
   entries: EducationalSource[] = sources,
 ): SourceRepository {
@@ -42,7 +44,8 @@ function createTestRepository(
   };
 }
 
-test("GET /health reports that the API is available", async (t) => {
+/** Confirma que o health check responde sem consultar o repositório. */
+test("GET /health indica que a API está disponível", async (t) => {
   const app = buildApp({ sources: createTestRepository() });
   t.after(async () => app.close());
 
@@ -52,7 +55,8 @@ test("GET /health reports that the API is available", async (t) => {
   assert.deepEqual(response.json(), { status: "ok" });
 });
 
-test("GET /api/sources returns sources from the repository", async (t) => {
+/** Confirma que a rota lista os dados fornecidos pelo repositório. */
+test("GET /api/sources devolve as fontes do repositório", async (t) => {
   const app = buildApp({ sources: createTestRepository() });
   t.after(async () => app.close());
 
@@ -66,7 +70,8 @@ test("GET /api/sources returns sources from the repository", async (t) => {
   assert.deepEqual(body.data, sources);
 });
 
-test("GET /api/sources/:id returns a source by database ID", async (t) => {
+/** Confirma a consulta individual de uma fonte pelo ID. */
+test("GET /api/sources/:id devolve a fonte pelo ID", async (t) => {
   const app = buildApp({ sources: createTestRepository() });
   t.after(async () => app.close());
 
@@ -79,7 +84,8 @@ test("GET /api/sources/:id returns a source by database ID", async (t) => {
   assert.deepEqual(response.json(), { data: sources[1] });
 });
 
-test("GET /api/sources/:id returns 404 for an unknown source", async (t) => {
+/** Confirma que um ID válido sem correspondência devolve 404. */
+test("GET /api/sources/:id devolve 404 para uma fonte inexistente", async (t) => {
   const app = buildApp({ sources: createTestRepository() });
   t.after(async () => app.close());
 
@@ -97,7 +103,8 @@ test("GET /api/sources/:id returns 404 for an unknown source", async (t) => {
   });
 });
 
-test("GET /api/sources/:id rejects invalid IDs", async (t) => {
+/** Confirma que IDs não numéricos são rejeitados com 400. */
+test("GET /api/sources/:id rejeita IDs inválidos", async (t) => {
   const app = buildApp({ sources: createTestRepository() });
   t.after(async () => app.close());
 

@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import type { EducationalSource, SourceRepository } from "./source.types.js";
 
+/** Forma das linhas devolvidas pela tabela educational_sources. */
 type SourceRow = {
   id: number;
   name: string;
@@ -10,9 +11,11 @@ type SourceRow = {
   last_updated: Date | null;
 };
 
+/** Colunas da tabela necessárias para construir a resposta da API. */
 const sourceColumns =
   "id, name, url, document_version, access_type, last_updated";
 
+/** Converte nomes e datas da linha PostgreSQL para o formato da API. */
 function mapSource(row: SourceRow): EducationalSource {
   return {
     id: row.id,
@@ -24,8 +27,10 @@ function mapSource(row: SourceRow): EducationalSource {
   };
 }
 
+/** Cria as operações de leitura do catálogo usando o pool PostgreSQL. */
 export function createSourceRepository(pool: Pool): SourceRepository {
   return {
+    /** Lista as fontes educativas por nome. */
     async list() {
       const result = await pool.query<SourceRow>(
         `SELECT ${sourceColumns}
@@ -36,6 +41,7 @@ export function createSourceRepository(pool: Pool): SourceRepository {
       return result.rows.map(mapSource);
     },
 
+    /** Obtém uma fonte pelo ID com uma consulta parametrizada. */
     async findById(id) {
       const result = await pool.query<SourceRow>(
         `SELECT ${sourceColumns}
