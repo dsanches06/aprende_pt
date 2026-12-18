@@ -29,4 +29,6 @@ O catálogo está limitado à DGE, ao IAVE e ao Estudo Autónomo. Para configura
 
 A recolha automática será implementada através de conectores específicos por fonte, inicialmente acionados manualmente, depois de verificar as condições de utilização e definir o armazenamento e a validação dos documentos.
 
+O primeiro conector é apenas de descoberta de metadados DGE: `npm run discover:dge` regista links para PDFs em `documents` e o resultado em `ingestion_jobs`, sem descarregar os PDFs. Respeita o intervalo de 10 segundos indicado no `robots.txt` da DGE. Os conectores IAVE e Estudo Autónomo ficam para uma etapa posterior, após confirmar as respetivas regras de acesso.
+
 Para validar o backend, executa `npm test` e `npm run build` dentro da pasta `backend`.
