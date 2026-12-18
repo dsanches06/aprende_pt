@@ -6,16 +6,22 @@ ESTADO ATUAL
 - PDFs sem licença comprovada permanecem apenas como referências. PDFs digitalizados sem texto ainda não têm OCR.
 - O IAVE foi substituído pela EduQA no catálogo. A página oficial aponta para um índice S3 cujo robots.txt respondeu 403; a política fail-closed impede consultar esse índice até as regras serem confirmáveis.
 - O acesso ao Estudo Autónomo falhou por timeout; ainda falta validar a ingestão com fontes reais.
+- Revalidação de 18/12/2026: EduQA permite a página oficial, mas o robots.txt do arquivo S3 continua a responder 403. A página de Aprendizagens Essenciais da DGE e a do Júri Nacional de Exames expiraram; o robots.txt da DGE define Crawl-delay de 10 segundos.
+- RTP Ensina, NAU, PNL2027 e Pordata responderam ao robots.txt e às páginas iniciais; isso não comprova licença para reutilizar conteúdos. Exigir licença explícita por documento e manter apenas referências enquanto não houver autorização.
+- A ANQEP foi extinta com efeitos a 1 de julho de 2026; as suas atribuições foram distribuídas por EduQA, DGERT e IEFP. Não adicionar a ANQEP como fonte ativa.
+- O robots.txt do OpenStax restringe /books/ ao GPTBot; não tentar consultar esses livros. A página inicial não comprova licença específica de cada livro nem adequação ao currículo português.
+- Não foi possível confirmar regras para Khan Academy (robots.txt devolveu uma página de erro), Rede de Bibliotecas Escolares (HTTP 404) ou Diário da República (robots.txt redirecionou para uma página de erro). Não consultar conteúdo desses hosts até confirmar as regras.
 
 PRÓXIMAS ETAPAS
-1. Reavaliar o acesso ao robots.txt do arquivo S3 da EduQA e ao Estudo Autónomo. Não consultar recursos enquanto as regras não puderem ser confirmadas.
-2. Confirmar no índice real da EduQA como cada PDF declara a sua licença aberta. O parser só aceita licença explícita ligada ao PDF ou ao respetivo cartão; sem prova, não transfere o ficheiro.
-3. Executar cada conector com PDFs autorizados e confirmar os registos em documents, document_pages e ingestion_jobs, incluindo o estado de processamento.
-4. Verificar a remoção dos PDFs temporários em execuções reais, tanto após sucesso como após erro, e confirmar que os PDFs sem licença nunca são transferidos.
-5. Implementar OCR para PDFs digitalizados, com Português, depois de validar a extração de PDFs com camada de texto.
-6. Definir o processamento seguinte do texto: divisão em chunks/embeddings e, depois, mapeamento validado para conteúdos, tópicos, exercícios e perguntas.
-7. Preparar a execução em produção: configurar DATABASE_URL e restantes variáveis no Vercel e decidir onde correr tarefas longas de ingestão, separadas dos pedidos HTTP da API.
-8. Fazer deploy e validar health, rotas da API, ligação à base de dados e execução controlada dos trabalhos.
+1. Reavaliar o acesso aos robots.txt do arquivo S3 da EduQA e do Estudo Autónomo. Não consultar recursos enquanto as regras não puderem ser confirmadas.
+2. Verificar os termos e as licenças de RTP Ensina, NAU, PNL2027, Pordata e Eurostat antes de decidir se algum deles pode fornecer documentos reutilizáveis; páginas públicas, por si só, só permitem guardar referências.
+3. Quando o arquivo EduQA ficar acessível, confirmar no índice como cada PDF declara a licença aberta. O parser só aceita licença explícita ligada ao PDF ou ao respetivo cartão; sem prova, não transfere o ficheiro.
+4. Executar cada conector com PDFs autorizados e confirmar os registos em documents, document_pages e ingestion_jobs, incluindo o estado de processamento.
+5. Verificar a remoção dos PDFs temporários em execuções reais, tanto após sucesso como após erro, e confirmar que os PDFs sem licença nunca são transferidos.
+6. Implementar OCR para PDFs digitalizados, com Português, depois de validar a extração de PDFs com camada de texto.
+7. Definir o processamento seguinte do texto: divisão em chunks/embeddings e, depois, mapeamento validado para conteúdos, tópicos, exercícios e perguntas.
+8. Preparar a execução em produção: configurar DATABASE_URL e restantes variáveis no Vercel e decidir onde correr tarefas longas de ingestão, separadas dos pedidos HTTP da API.
+9. Fazer deploy e validar health, rotas da API, ligação à base de dados e execução controlada dos trabalhos.
 
 NODE.JS E VERCEL
 - A documentação da Vercel consultada em 18/12/2026 indica Node.js 26.x como versão predefinida para projetos novos, e também suporta 24.x e 22.x.
