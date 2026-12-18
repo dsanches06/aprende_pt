@@ -27,8 +27,6 @@ Endpoints iniciais:
 
 O catálogo está limitado à DGE, ao IAVE e ao Estudo Autónomo. Para configurar a base local, cria `learn_plus_pt` ligado à base `postgres` e executa `database/postgresql/schema.sql` e `database/postgresql/seed.sql` ligados a `learn_plus_pt`. `reference_only` indica que se guarda a referência, não uma autorização para copiar o conteúdo.
 
-A recolha automática será implementada através de conectores específicos por fonte, inicialmente acionados manualmente, depois de verificar as condições de utilização e definir o armazenamento e a validação dos documentos.
-
-O primeiro conector é apenas de descoberta de metadados DGE: `npm run discover:dge` regista links para PDFs em `documents` e o resultado em `ingestion_jobs`, sem descarregar os PDFs. Respeita o intervalo de 10 segundos indicado no `robots.txt` da DGE. Os conectores IAVE e Estudo Autónomo ficam para uma etapa posterior, após confirmar as respetivas regras de acesso.
+Os conectores de descoberta são executados manualmente e registam apenas metadados e links PDF em `documents`, além do resultado em `ingestion_jobs`; não descarregam os PDFs. Executa `npm run discover:dge` ou `npm run discover:iave` dentro de `backend`. O conector DGE respeita o intervalo de 10 segundos indicado no seu `robots.txt`; o IAVE consulta `robots.txt` em cada execução e respeita as regras e o `Crawl-delay`. Se não for possível confirmar as regras ou se o acesso for bloqueado, a recolha é interrompida.
 
 Para validar o backend, executa `npm test` e `npm run build` dentro da pasta `backend`.
