@@ -9,7 +9,8 @@
     "start": "node --env-file-if-exists=.env dist/server.js",
     "discover:dge": "node --env-file-if-exists=.env --import tsx src/modules/ingestion/discover-dge.ts",
     "discover:iave": "node --env-file-if-exists=.env --import tsx src/modules/ingestion/discover-iave.ts",
-    "test": "tsx --test tests/app.test.ts tests/ingestion/dge.connector.test.ts tests/ingestion/iave.connector.test.ts"
+    "discover:estudo-autonomo": "node --env-file-if-exists=.env --import tsx src/modules/ingestion/discover-estudo-autonomo.ts",
+    "test": "tsx --test tests/app.test.ts tests/ingestion/dge.connector.test.ts tests/ingestion/iave.connector.test.ts tests/ingestion/estudo-autonomo.connector.test.ts"
   },
   "dependencies": {
     "fastify": "^5.0.0",
