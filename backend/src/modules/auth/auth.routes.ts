@@ -2,10 +2,12 @@ import type { FastifyPluginAsync, preHandlerHookHandler } from "fastify";
 import bcrypt from "bcryptjs";
 import type { AuthRepository, AuthUser, PublicTeacher } from "./auth.types.js";
 
+/** Dependências injetadas nas rotas de autenticação. */
 type AuthRouteOptions = {
   repository: AuthRepository;
 };
 
+/** Remove os campos privados antes de devolver os dados da conta. */
 function publicTeacher(user: AuthUser): PublicTeacher {
   return {
     id: user.id,

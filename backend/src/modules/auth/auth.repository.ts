@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import type { AuthRepository, AuthUser } from "./auth.types.js";
 
+/** Formato snake_case devolvido pela tabela PostgreSQL users. */
 type AuthUserRow = {
   id: number;
   name: string;

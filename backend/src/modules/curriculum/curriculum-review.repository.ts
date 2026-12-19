@@ -26,6 +26,7 @@ export class CurriculumReviewConflictError extends Error {
   }
 }
 
+/** Bloqueia o conteúdo durante a edição de um exercício ou pergunta dependente. */
 async function updateDraftChild(
   pool: Pool,
   contentId: number,

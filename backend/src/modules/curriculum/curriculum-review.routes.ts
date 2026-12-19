@@ -9,11 +9,13 @@ import type { CurriculumReviewRepository } from "./curriculum-review.types.js";
 import { requireTeacher } from "../auth/auth.routes.js";
 import type { AuthRepository } from "../auth/auth.types.js";
 
+/** Dependências injetadas nas rotas de revisão docente. */
 type CurriculumReviewRouteOptions = {
   authRepository: AuthRepository;
   repository: CurriculumReviewRepository;
 };
 
+/** Converte parâmetros de rota em IDs positivos válidos. */
 function parsePositiveId(value: string): number | undefined {
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : undefined;

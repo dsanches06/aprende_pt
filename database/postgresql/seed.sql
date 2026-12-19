@@ -1,6 +1,65 @@
--- Executar ligado à base de dados learn_plus_pt.
+-- Executar através de `npm run seed` em backend/.
 -- Regista apenas referências; não copia nem importa conteúdo das fontes.
+
 BEGIN;
+
+-- A conta é criada uma única vez; o índice parcial impede outras contas teacher.
+LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
+
+DO $seed$
+DECLARE
+    teacher_password_hash TEXT :=
+        current_setting('app.teacher_password_hash', true);
+BEGIN
+    IF teacher_password_hash IS NULL
+       OR teacher_password_hash !~ '^[$]2[ab][$][0-9]{2}[$][./A-Za-z0-9]{53}$' THEN
+        RAISE EXCEPTION
+            'Define uma palavra-passe teacher válida executando `npm run seed` em backend/.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM users
+        WHERE email = 'teacher@aprende-pt.local'
+          AND user_type = 'teacher'
+    ) THEN
+        UPDATE users
+        SET name = 'Professor Aprende+ PT',
+            password_hash = teacher_password_hash,
+            status = 'active',
+            updated_at = CURRENT_TIMESTAMP
+        WHERE email = 'teacher@aprende-pt.local'
+          AND user_type = 'teacher';
+    ELSIF NOT EXISTS (
+        SELECT 1
+        FROM users
+        WHERE email = 'teacher@aprende-pt.local'
+           OR user_type = 'teacher'
+    ) THEN
+        INSERT INTO users (name, email, password_hash, user_type, status)
+        VALUES (
+            'Professor Aprende+ PT',
+            'teacher@aprende-pt.local',
+            teacher_password_hash,
+            'teacher',
+            'active'
+        );
+    ELSE
+        RAISE EXCEPTION
+            'Já existe uma conta teacher com outro email; a conta única reservada não foi criada.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM users
+        WHERE email = 'teacher@aprende-pt.local'
+          AND user_type = 'teacher'
+    ) THEN
+        RAISE EXCEPTION
+            'Não foi criada a conta teacher; o email reservado já pode pertencer a outro papel.';
+    END IF;
+END
+$seed$;
 
 INSERT INTO educational_sources (name, url, access_type)
 SELECT source.name, source.url, 'reference_only'
