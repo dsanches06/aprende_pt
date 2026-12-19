@@ -3,6 +3,7 @@ import test from "node:test";
 import { buildApp } from "../../src/app.js";
 import type { AuthRepository, AuthUser } from "../../src/modules/auth/auth.types.js";
 import type { CurriculumReviewRepository } from "../../src/modules/curriculum/curriculum-review.types.js";
+import type { StudentProfileRepository } from "../../src/modules/student/student-profile.types.js";
 
 const jwtSecret = "test-secret-with-more-than-thirty-two-characters";
 
@@ -34,6 +35,11 @@ function createTestApp() {
     updateQuestion: async () => false,
     decide: async () => undefined,
   };
+  const studentProfiles: StudentProfileRepository = {
+    listSchoolYears: async () => [],
+    findByUserId: async () => null,
+    save: async () => null,
+  };
 
   return buildApp({
     sources: {
@@ -42,6 +48,7 @@ function createTestApp() {
     },
     auth: authRepository,
     curriculumReview,
+    studentProfiles,
     jwtSecret,
   });
 }

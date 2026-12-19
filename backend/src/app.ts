@@ -7,6 +7,8 @@ import sourcesRoutes from "./modules/sources/sources.routes.js";
 import type { SourceRepository } from "./modules/sources/source.types.js";
 import curriculumReviewRoutes from "./modules/curriculum/curriculum-review.routes.js";
 import type { CurriculumReviewRepository } from "./modules/curriculum/curriculum-review.types.js";
+import studentProfileRoutes from "./modules/student/student-profile.routes.js";
+import type { StudentProfileRepository } from "./modules/student/student-profile.types.js";
 
 /** Opções de criação da aplicação e dependências necessárias às rotas. */
 type BuildAppOptions = {
@@ -14,6 +16,7 @@ type BuildAppOptions = {
   sources: SourceRepository;
   auth: AuthRepository;
   curriculumReview: CurriculumReviewRepository;
+  studentProfiles: StudentProfileRepository;
   jwtSecret: string;
   frontendOrigin?: string;
 };
@@ -35,6 +38,10 @@ export function buildApp(options: BuildAppOptions) {
   app.register(curriculumReviewRoutes, {
     authRepository: options.auth,
     repository: options.curriculumReview,
+  });
+  app.register(studentProfileRoutes, {
+    authRepository: options.auth,
+    repository: options.studentProfiles,
   });
 
   return app;

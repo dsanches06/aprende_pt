@@ -83,6 +83,11 @@ export function requireTeacher(repository: AuthRepository): preHandlerHookHandle
   return requireUser(repository, "teacher");
 }
 
+/** Garante que o token pertence a uma conta de aluno ativa. */
+export function requireStudent(repository: AuthRepository): preHandlerHookHandler {
+  return requireUser(repository, "student");
+}
+
 /** Rotas de registo, login e sessão de alunos e professores por JWT. */
 const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
   app,
