@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { stdin, stdout } from "node:process";
 import { createDatabasePool } from "../../database/pool.js";
-import { hashTeacherPassword } from "./password-hash.js";
+import { hashPassword } from "./password-hash.js";
 import { executeSeed } from "./seed-runner.js";
 
 /** Lê a senha escolhida no terminal sem ecoá-la no ecrã. */
@@ -58,7 +58,7 @@ const confirmation = await readHiddenPassword("Confirma a palavra-passe: ");
 if (password !== confirmation) {
   throw new Error("As palavras-passe não coincidem; o seed foi cancelado.");
 }
-const passwordHash = await hashTeacherPassword(password);
+const passwordHash = await hashPassword(password);
 const seedSql = await readFile(
   new URL("../../../../database/postgresql/seed.sql", import.meta.url),
   "utf8",

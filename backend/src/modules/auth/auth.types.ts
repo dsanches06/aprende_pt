@@ -8,9 +8,14 @@ export type AuthUser = {
   status: "active" | "inactive" | "suspended";
 };
 
-/** Campos seguros da conta docente devolvidos às rotas HTTP. */
-export type PublicTeacher = Pick<AuthUser, "id" | "name" | "email"> & {
-  userType: "teacher";
+/** Campos seguros da conta devolvidos às rotas HTTP. */
+export type PublicUser = Pick<AuthUser, "id" | "name" | "email" | "userType">;
+
+/** Dados necessários para criar uma conta de aluno. */
+export type NewStudent = {
+  name: string;
+  email: string;
+  passwordHash: string;
 };
 
 /** Consultas de utilizadores necessárias para autenticar e autorizar pedidos. */
@@ -19,4 +24,6 @@ export interface AuthRepository {
   findByEmail(email: string): Promise<AuthUser | null>;
   /** Procura a conta atual para verificar estado e permissões do token. */
   findById(id: number): Promise<AuthUser | null>;
+  /** Cria uma conta de aluno; devolve null se o email já estiver registado. */
+  createStudent(student: NewStudent): Promise<AuthUser | null>;
 }

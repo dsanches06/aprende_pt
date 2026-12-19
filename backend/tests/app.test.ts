@@ -49,6 +49,7 @@ function createTestRepository(
 const authRepository: AuthRepository = {
   findByEmail: async () => null,
   findById: async () => null,
+  createStudent: async () => null,
 };
 
 const curriculumReviewRepository: CurriculumReviewRepository = {

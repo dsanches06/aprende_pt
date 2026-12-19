@@ -1,6 +1,11 @@
-import type { FastifyPluginAsync, preHandlerHookHandler } from "fastify";
+import type {
+  FastifyInstance,
+  FastifyPluginAsync,
+  preHandlerHookHandler,
+} from "fastify";
 import bcrypt from "bcryptjs";
-import type { AuthRepository, AuthUser, PublicTeacher } from "./auth.types.js";
+import { hashPassword } from "./password-hash.js";
+import type { AuthRepository, AuthUser, PublicUser } from "./auth.types.js";
 
 /** Dependências injetadas nas rotas de autenticação. */
 type AuthRouteOptions = {
@@ -8,18 +13,25 @@ type AuthRouteOptions = {
 };
 
 /** Remove os campos privados antes de devolver os dados da conta. */
-function publicTeacher(user: AuthUser): PublicTeacher {
+function publicUser(user: AuthUser): PublicUser {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
-    userType: "teacher",
+    userType: user.userType,
   };
 }
 
-/** Garante que o token pertence a uma conta ativa de professor. */
-export function requireTeacher(
+/** Cria um token de sessão com a mesma duração para qualquer tipo de utilizador. */
+function createSession(app: FastifyInstance, user: AuthUser) {
+  const token = app.jwt.sign({ sub: String(user.id) }, { expiresIn: "8h" });
+  return { token, user: publicUser(user) };
+}
+
+/** Garante que o token pertence a uma conta ativa e, se pedido, ao papel indicado. */
+function requireUser(
   repository: AuthRepository,
+  requiredUserType?: AuthUser["userType"],
 ): preHandlerHookHandler {
   return async (request, reply) => {
     try {
@@ -52,22 +64,76 @@ export function requireTeacher(
         },
       });
     }
-    if (user.userType !== "teacher") {
+    if (requiredUserType && user.userType !== requiredUserType) {
       return reply.code(403).send({
         error: {
           code: "FORBIDDEN",
-          message: "Esta operação está disponível apenas para professores.",
+          message:
+            requiredUserType === "teacher"
+              ? "Esta operação está disponível apenas para professores."
+              : "Esta operação está disponível apenas para alunos.",
         },
       });
     }
   };
 }
 
-/** Rotas de login, sessão e autenticação docente por JWT. */
+/** Garante que o token pertence a uma conta docente ativa. */
+export function requireTeacher(repository: AuthRepository): preHandlerHookHandler {
+  return requireUser(repository, "teacher");
+}
+
+/** Rotas de registo, login e sessão de alunos e professores por JWT. */
 const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
   app,
   options,
 ) => {
+  app.post<{ Body: { name?: unknown; email?: unknown; password?: unknown } }>(
+    "/api/auth/register",
+    async (request, reply) => {
+      const { name, email, password } = request.body ?? {};
+      const normalizedName = typeof name === "string" ? name.trim() : "";
+      const normalizedEmail =
+        typeof email === "string"
+          ? email.trim().toLocaleLowerCase("pt-PT")
+          : "";
+
+      if (
+        normalizedName.length === 0 ||
+        normalizedName.length > 200 ||
+        normalizedEmail.length > 255 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+        typeof password !== "string" ||
+        password.length < 6 ||
+        Buffer.byteLength(password, "utf8") > 72
+      ) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_REGISTRATION_FORMAT",
+            message:
+              "Indica nome, email válido e palavra-passe com pelo menos 6 caracteres e até 72 bytes UTF-8.",
+          },
+        });
+      }
+
+      const user = await options.repository.createStudent({
+        name: normalizedName,
+        email: normalizedEmail,
+        passwordHash: await hashPassword(password),
+      });
+      if (!user) {
+        return reply.code(409).send({
+          error: {
+            code: "EMAIL_ALREADY_REGISTERED",
+            message: "Já existe uma conta registada com este email.",
+          },
+        });
+      }
+
+      return reply.code(201).send({ data: createSession(app, user) });
+    },
+  );
+
   app.post<{ Body: { email?: unknown; password?: unknown } }>(
     "/api/auth/login",
     async (request, reply) => {
@@ -93,7 +159,6 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       if (
         !user ||
         user.status !== "active" ||
-        user.userType !== "teacher" ||
         !(await bcrypt.compare(password, user.passwordHash))
       ) {
         return reply.code(401).send({
@@ -104,22 +169,13 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
         });
       }
 
-      const token = app.jwt.sign(
-        { sub: String(user.id) },
-        { expiresIn: "8h" },
-      );
-      return {
-        data: {
-          token,
-          user: publicTeacher(user),
-        },
-      };
+      return { data: createSession(app, user) };
     },
   );
 
   app.get(
     "/api/auth/me",
-    { preHandler: requireTeacher(options.repository) },
+    { preHandler: requireUser(options.repository) },
     async (request, reply) => {
       const userId = Number(request.user.sub);
       const user = await options.repository.findById(userId);
@@ -131,7 +187,7 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
           },
         });
       }
-      return { data: publicTeacher(user) };
+      return { data: publicUser(user) };
     },
   );
 };

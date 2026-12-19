@@ -38,6 +38,7 @@ const authRepository: AuthRepository = {
   findByEmail: async (email) =>
     users.find((user) => user.email === email) ?? null,
   findById: async (id) => users.find((user) => user.id === id) ?? null,
+  createStudent: async () => null,
 };
 
 const reviewRepository: CurriculumReviewRepository = {
@@ -103,7 +104,7 @@ test("login docente devolve JWT sem expor o hash da palavra-passe", async (t) =>
   assert.equal(JSON.stringify(response.json()).includes("passwordHash"), false);
 });
 
-test("contas sem papel de professor não conseguem iniciar sessão docente", async (t) => {
+test("login de aluno devolve uma sessão com o tipo student", async (t) => {
   const app = createTestApp();
   t.after(async () => app.close());
 
@@ -116,8 +117,8 @@ test("contas sem papel de professor não conseguem iniciar sessão docente", asy
     },
   });
 
-  assert.equal(response.statusCode, 401);
-  assert.equal(response.json().error.code, "INVALID_CREDENTIALS");
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().data.user.userType, "student");
 });
 
 test("JWT de estudante ou conta inativa não autoriza a fila docente", async (t) => {

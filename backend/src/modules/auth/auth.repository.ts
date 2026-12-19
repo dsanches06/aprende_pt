@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { AuthRepository, AuthUser } from "./auth.types.js";
+import type { AuthRepository, AuthUser, NewStudent } from "./auth.types.js";
 
 /** Formato snake_case devolvido pela tabela PostgreSQL users. */
 type AuthUserRow = {
@@ -10,6 +10,18 @@ type AuthUserRow = {
   user_type: "student" | "teacher";
   status: "active" | "inactive" | "suspended";
 };
+
+/** Converte uma linha da base de dados para o modelo usado pela API. */
+function mapAuthUser(row: AuthUserRow): AuthUser {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    passwordHash: row.password_hash,
+    userType: row.user_type,
+    status: row.status,
+  };
+}
 
 /** Repositório PostgreSQL dos dados de autenticação dos utilizadores. */
 export function createAuthRepository(pool: Pool): AuthRepository {
@@ -24,22 +36,22 @@ export function createAuthRepository(pool: Pool): AuthRepository {
       [value],
     );
     const row = result.rows[0];
-    if (!row) {
-      return null;
-    }
-
-    return {
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      passwordHash: row.password_hash,
-      userType: row.user_type,
-      status: row.status,
-    };
+    return row ? mapAuthUser(row) : null;
   }
 
   return {
     findByEmail: (email) => findBy("email", email),
     findById: (id) => findBy("id", id),
+    async createStudent(student: NewStudent) {
+      const result = await pool.query<AuthUserRow>(
+        `INSERT INTO users (name, email, password_hash, user_type, status)
+         VALUES ($1, $2, $3, 'student', 'active')
+         ON CONFLICT (email) DO NOTHING
+         RETURNING id, name, email, password_hash, user_type, status`,
+        [student.name, student.email, student.passwordHash],
+      );
+      const row = result.rows[0];
+      return row ? mapAuthUser(row) : null;
+    },
   };
 }
