@@ -338,6 +338,17 @@ function QuestionReviewPanel({
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null)
 
+  useEffect(() => {
+    if (!saveError && !saveSuccess) return
+
+    const timeoutId = window.setTimeout(() => {
+      setSaveError(null)
+      setSaveSuccess(null)
+    }, 4000)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [saveError, saveSuccess])
+
   const statusLabel = {
     pending: 'Em análise',
     validated: 'Validada',
@@ -591,22 +602,6 @@ function QuestionReviewPanel({
           placeholder="Adiciona comentários ou sugestões..."
           value={observations}
         />
-        {saveError && (
-          <p
-            className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
-            role="alert"
-          >
-            {saveError}
-          </p>
-        )}
-        {saveSuccess && (
-          <p
-            className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800"
-            role="status"
-          >
-            {saveSuccess}
-          </p>
-        )}
         <button
           className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0055cc] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!selectedStatus || isSaving}
@@ -663,6 +658,28 @@ function QuestionReviewPanel({
         </ul>
       </section>
     </aside>
+    {(saveError || saveSuccess) && (
+      <div
+        aria-atomic="true"
+        className={`fixed bottom-10 right-6 z-50 flex w-80 max-w-[calc(100vw-3rem)] items-start gap-2 rounded-lg border px-4 py-3 text-sm shadow-lg ${
+          saveError
+            ? 'border-red-200 bg-red-50 text-red-800'
+            : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+        }`}
+        role={saveError ? 'alert' : 'status'}
+      >
+        {saveError ? (
+          <CircleAlert aria-hidden="true" className="mt-0.5 shrink-0" size={16} />
+        ) : (
+          <CheckCircle2
+            aria-hidden="true"
+            className="mt-0.5 shrink-0"
+            size={16}
+          />
+        )}
+        <span>{saveError ?? saveSuccess}</span>
+      </div>
+    )}
     </>
   )
 }
