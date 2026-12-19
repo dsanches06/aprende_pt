@@ -32,8 +32,11 @@ export type GroqProviderOptions = {
 
 /** Gera respostas JSON com Groq para fallback do Gemini. */
 export class GroqProvider implements JsonGenerationProvider {
+  /** Nome público do fornecedor para registo e mensagens de erro. */
   readonly name = "Groq";
+  /** Modelo configurado para este fornecedor. */
   readonly model: string;
+  /** Cliente usado para enviar pedidos ao serviço Groq. */
   private readonly client: GroqClient;
 
   /** Cria o cliente Groq e valida a chave de acesso. */
@@ -46,11 +49,13 @@ export class GroqProvider implements JsonGenerationProvider {
     if (options.client) {
       this.client = options.client;
     } else {
+      /** Cliente oficial criado quando não é injetado um substituto. */
       const sdkClient = new Groq({ apiKey: options.apiKey });
       this.client = {
         chat: {
           completions: {
             async create(request) {
+              /** Resposta produzida pelo cliente oficial Groq. */
               const response =
                 await sdkClient.chat.completions.create(request);
               return {
@@ -70,6 +75,7 @@ export class GroqProvider implements JsonGenerationProvider {
     request: JsonGenerationRequest,
   ): Promise<JsonGenerationResponse> {
     try {
+      /** Resposta bruta recebida do cliente Groq. */
       const response = await this.client.chat.completions.create({
         model: this.model,
         messages: [
@@ -80,6 +86,7 @@ export class GroqProvider implements JsonGenerationProvider {
         max_tokens: request.maxTokens,
         response_format: { type: "json_object" },
       });
+      /** Texto JSON devolvido pelo modelo, ou string vazia sem conteúdo. */
       const text = response.choices[0]?.message?.content ?? "";
 
       if (!text.trim()) {

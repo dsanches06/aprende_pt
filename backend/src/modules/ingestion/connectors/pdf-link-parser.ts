@@ -52,14 +52,19 @@ export function parseSameOriginPdfLinks(
   html: string,
   pageUrl: string,
 ): PdfReference[] {
+  /** URL da página usada como origem e restrição de domínio. */
   const page = new URL(pageUrl);
+  /** Referências PDF recolhidas, indexadas pelo URL normalizado. */
   const documents = new Map<string, PdfReference>();
+  /** Elementos HTML abertos e os respetivos contextos de recurso. */
   const elementStack: ElementFrame[] = [];
   let currentAnchor: AnchorState | null = null;
 
+  /** Parser usado para acompanhar links, cartões e licenças declaradas. */
   const parser = new Parser({
     /** Inicia a recolha do destino e do texto de cada âncora. */
     onopentag(name, attributes) {
+      /** Elemento HTML atual e eventual contexto do respetivo cartão. */
       const frame: ElementFrame = { tagName: name };
       if (isResourceContainer(name, attributes.class)) {
         frame.resourceContext = {
@@ -72,6 +77,7 @@ export function parseSameOriginPdfLinks(
       }
 
       if (name === "a") {
+        /** Relações declaradas na âncora para identificar links de licença. */
         const relationTokens = `${attributes.rel ?? ""} ${attributes.itemprop ?? ""}`
           .toLowerCase()
           .split(/\s+/);
@@ -117,7 +123,9 @@ export function parseSameOriginPdfLinks(
         return;
       }
 
+      /** Elementos removidos da pilha ao fechar a etiqueta atual. */
       const closedFrames = elementStack.splice(frameIndex);
+      /** Aplica licenças declaradas quando cada contexto de recurso fecha. */
       for (const frame of closedFrames.reverse()) {
         applyResourceLicense(frame.resourceContext, documents);
       }
@@ -148,6 +156,7 @@ function registerAnchor(
     return;
   }
 
+  /** Cartão de recurso mais próximo que pode associar PDF e licença. */
   const nearestContext = [...elementStack]
     .reverse()
     .find((frame) => frame.resourceContext)?.resourceContext;
@@ -170,15 +179,19 @@ function registerAnchor(
     return;
   }
 
+  /** Nome do ficheiro usado como alternativa ao texto visível do link. */
   const filename = linkUrl.pathname.split("/").pop() ?? "document.pdf";
+  /** Título legível derivado do texto visível ou do nome do ficheiro. */
   const title =
     anchor.text.replace(/\s+/g, " ").trim() ||
     filename.replace(/[_-]+/g, " ").replace(/\.pdf$/i, "");
+  /** Referência existente ou novo registo para o URL PDF atual. */
   const document = documents.get(linkUrl.href) ?? {
     title: title.slice(0, 255),
     url: linkUrl.href,
     mimeType: "application/pdf" as const,
   };
+  /** Licença declarada diretamente na âncora, se tiver sido verificada. */
   const licenseUrl = anchor.licenseUrl;
   if (licenseUrl && isOpenLicenseUrl(licenseUrl)) {
     document.licenseUrl = new URL(licenseUrl).href;
@@ -196,8 +209,11 @@ function applyResourceLicense(
     return;
   }
 
+  /** Único URL PDF presente no cartão de recurso. */
   const [pdfUrl] = context.pdfUrls;
+  /** Único URL de licença presente no cartão de recurso. */
   const [licenseUrl] = context.licenseUrls;
+  /** Referência existente associada ao PDF do cartão. */
   const document = pdfUrl ? documents.get(pdfUrl) : undefined;
   if (document && licenseUrl && !document.licenseUrl) {
     document.licenseUrl = licenseUrl;

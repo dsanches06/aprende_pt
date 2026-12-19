@@ -57,6 +57,7 @@ function countDraftItems(draft: CurriculumDraft): Omit<
   | "modelsUsed"
   | "reviewStatus"
 > {
+  /** Contadores acumulados durante o percurso da estrutura curricular. */
   const result = {
     topicCount: draft.topics.length,
     subtopicCount: 0,
@@ -66,13 +67,17 @@ function countDraftItems(draft: CurriculumDraft): Omit<
     questionCount: 0,
   };
 
+  /** Percorre os temas para contar todos os elementos do rascunho. */
   for (const topic of draft.topics) {
+    /** Subtemas associados ao tema atualmente processado. */
     for (const subtopic of topic.subtopics) {
       result.subtopicCount += 1;
       result.objectiveCount += subtopic.objectives.length;
       result.contentCount += subtopic.contents.length;
+      /** Conteúdos do subtema usados para contar exercícios e perguntas. */
       for (const content of subtopic.contents) {
         result.exerciseCount += content.exercises.length;
+        /** Exercícios do conteúdo usados para contar as perguntas. */
         for (const exercise of content.exercises) {
           result.questionCount += exercise.questions.length;
         }
@@ -94,6 +99,7 @@ function objectiveCode(
     return suppliedCode;
   }
 
+  /** Resumo estável da origem usado para gerar o código automático. */
   const digest = createHash("sha256")
     .update(`${documentId}|${pageNumber}|${description.normalize("NFC").trim()}`)
     .digest("hex")
@@ -110,6 +116,7 @@ async function persistCurriculumDraft(
   jobId: number,
   modelsUsed: string[],
 ): Promise<void> {
+  /** Mapeamento das páginas do documento para os respetivos identificadores. */
   const pageIds = new Map(
     pages.map((page) => [page.page_number, page.id] as const),
   );
@@ -120,6 +127,7 @@ async function persistCurriculumDraft(
       "SELECT id FROM documents WHERE id = $1 FOR UPDATE",
       [document.id],
     );
+    /** Conteúdo pré-existente que impediria gerar duplicados. */
     const existingDrafts = await client.query<{ id: number }>(
       `SELECT id
        FROM learning_contents
@@ -133,6 +141,7 @@ async function persistCurriculumDraft(
       );
     }
 
+    /** Resultado da criação ou reutilização do ano escolar. */
     const yearResult = await client.query<{ id: number }>(
       `INSERT INTO school_years (name, level)
        VALUES ($1, $2)
@@ -140,11 +149,13 @@ async function persistCurriculumDraft(
        RETURNING id`,
       [draft.schoolYear.name, draft.schoolYear.level],
     );
+    /** Identificador do ano escolar persistido. */
     const schoolYearId = yearResult.rows[0]?.id;
     if (schoolYearId === undefined) {
       throw new Error("Não foi possível guardar o ano escolar.");
     }
 
+    /** Resultado da criação ou reutilização da disciplina. */
     const subjectResult = await client.query<{ id: number }>(
       `INSERT INTO subjects (school_year_id, name)
        VALUES ($1, $2)
@@ -152,12 +163,15 @@ async function persistCurriculumDraft(
        RETURNING id`,
       [schoolYearId, draft.subject],
     );
+    /** Identificador da disciplina persistida. */
     const subjectId = subjectResult.rows[0]?.id;
     if (subjectId === undefined) {
       throw new Error("Não foi possível guardar a disciplina.");
     }
 
+    /** Persiste os temas curriculares do rascunho. */
     for (const topic of draft.topics) {
+      /** Resultado da inserção do tema atual. */
       const topicResult = await client.query<{ id: number }>(
         `INSERT INTO topics (subject_id, name, description, display_order)
          VALUES ($1, $2, $3, $4)
@@ -165,6 +179,7 @@ async function persistCurriculumDraft(
          RETURNING id`,
         [subjectId, topic.name, topic.description, topic.displayOrder],
       );
+      /** Identificador do tema existente ou recém-criado. */
       const topicId =
         topicResult.rows[0]?.id ??
         (
@@ -177,7 +192,9 @@ async function persistCurriculumDraft(
         throw new Error(`Não foi possível guardar o tema ${topic.name}.`);
       }
 
+      /** Persiste os subtemas associados ao tema atual. */
       for (const subtopic of topic.subtopics) {
+        /** Resultado da inserção do subtema atual. */
         const subtopicResult = await client.query<{ id: number }>(
           `INSERT INTO subtopics (topic_id, name, description, display_order)
            VALUES ($1, $2, $3, $4)
@@ -185,6 +202,7 @@ async function persistCurriculumDraft(
            RETURNING id`,
           [topicId, subtopic.name, subtopic.description, subtopic.displayOrder],
         );
+        /** Identificador do subtema existente ou recém-criado. */
         const subtopicId =
           subtopicResult.rows[0]?.id ??
           (
@@ -197,7 +215,9 @@ async function persistCurriculumDraft(
           throw new Error(`Não foi possível guardar o subtema ${subtopic.name}.`);
         }
 
+        /** Persiste objetivos e referências às páginas de origem. */
         for (const objective of subtopic.objectives) {
+          /** Página persistida associada ao objetivo, quando existe. */
           const pageId =
             objective.pageNumber === null
               ? null
@@ -228,7 +248,9 @@ async function persistCurriculumDraft(
           );
         }
 
+        /** Persiste conteúdos de aprendizagem como rascunhos. */
         for (const content of subtopic.contents) {
+          /** Resultado da inserção do conteúdo atual. */
           const contentResult = await client.query<{ id: number }>(
             `INSERT INTO learning_contents
                (subtopic_id, source_id, document_id, title, explanation,
@@ -246,12 +268,15 @@ async function persistCurriculumDraft(
               content.difficulty,
             ],
           );
+          /** Identificador do conteúdo persistido. */
           const contentId = contentResult.rows[0]?.id;
           if (contentId === undefined) {
             throw new Error(`Não foi possível guardar o conteúdo ${content.title}.`);
           }
 
+          /** Persiste os exercícios associados ao conteúdo atual. */
           for (const exercise of content.exercises) {
+            /** Resultado da inserção do exercício atual. */
             const exerciseResult = await client.query<{ id: number }>(
               `INSERT INTO exercises
                  (subtopic_id, learning_content_id, title, instructions, difficulty)
@@ -265,11 +290,13 @@ async function persistCurriculumDraft(
                 exercise.difficulty,
               ],
             );
+            /** Identificador do exercício persistido. */
             const exerciseId = exerciseResult.rows[0]?.id;
             if (exerciseId === undefined) {
               throw new Error(`Não foi possível guardar o exercício ${exercise.title}.`);
             }
 
+            /** Persiste perguntas com a ordem definida no rascunho. */
             for (const [index, question] of exercise.questions.entries()) {
               await client.query(
                 `INSERT INTO questions
@@ -293,6 +320,7 @@ async function persistCurriculumDraft(
       }
     }
 
+    /** Contagem dos elementos curriculares registados no resultado do trabalho. */
     const counts = countDraftItems(draft);
     await client.query(
       `UPDATE ingestion_jobs
@@ -330,6 +358,7 @@ export async function generateMathA12CurriculumReference(
     throw new Error("O ID do documento tem de ser um inteiro positivo.");
   }
 
+  /** Documento de referência e fonte associados ao identificador recebido. */
   const documentResult = await pool.query<
     CurriculumDocument & { url: string | null; source_url: string | null }
   >(
@@ -340,6 +369,7 @@ export async function generateMathA12CurriculumReference(
      WHERE d.id = $1`,
     [documentId],
   );
+  /** Documento encontrado para validar a origem e o estado de processamento. */
   const document = documentResult.rows[0];
   if (!document) {
     throw new Error(`O documento ${documentId} não existe.`);
@@ -363,6 +393,7 @@ export async function generateMathA12CurriculumReference(
     );
   }
 
+  /** Página extraída que impediria usar a geração por referência. */
   const pageResult = await pool.query<{ id: number }>(
     "SELECT id FROM document_pages WHERE document_id = $1 LIMIT 1",
     [document.id],
@@ -373,6 +404,7 @@ export async function generateMathA12CurriculumReference(
     );
   }
 
+  /** Trabalho de geração curricular criado para acompanhar o processo. */
   const jobResult = await pool.query<{ id: number }>(
     `INSERT INTO ingestion_jobs
        (source_id, document_id, job_type, status, started_at)
@@ -380,22 +412,29 @@ export async function generateMathA12CurriculumReference(
      RETURNING id`,
     [document.source_id, document.id],
   );
+  /** Identificador do trabalho que será atualizado no final da geração. */
   const jobId = jobResult.rows[0]?.id;
   if (jobId === undefined) {
     throw new Error("Não foi possível criar o trabalho de geração curricular.");
   }
 
   try {
+    /** Temas gerados e validados para persistência curricular. */
     const generatedTopics: CurriculumDraft["topics"] = [];
+    /** Modelos usados durante a geração, sem repetições. */
     const modelsUsed = new Set<string>();
 
+    /** Percorre os temas de referência para preservar a respetiva ordem. */
     for (const [topicIndex, topic] of
       MATH_A_12_CURRICULUM_REFERENCE.topics.entries()) {
+      /** Subtemas gerados para o tema de referência atual. */
       const generatedSubtopics: CurriculumDraft["topics"][number]["subtopics"] =
         [];
       let topicDescription: string | undefined;
 
+      /** Gera cada subtema sem alterar a estrutura curricular de referência. */
       for (const [subtopicIndex, subtopic] of topic.subtopics.entries()) {
+        /** Resultado gerado pelo fornecedor de IA para o subtema atual. */
         const generation = await generateCurriculumDraft(
           [
             {
@@ -422,7 +461,9 @@ export async function generateMathA12CurriculumReference(
           );
         }
 
+        /** Tema devolvido pelo modelo para a referência atual. */
         const generatedTopic = generation.draft.topics[0];
+        /** Subtema devolvido pelo modelo para a referência atual. */
         const generatedSubtopic = generatedTopic?.subtopics[0];
         if (
           !generatedTopic ||
@@ -455,6 +496,7 @@ export async function generateMathA12CurriculumReference(
       });
     }
 
+    /** Rascunho completo combinado com os dados curriculares de referência. */
     const draft: CurriculumDraft = {
       schoolYear: {
         name: MATH_A_12_CURRICULUM_REFERENCE.schoolYear,
@@ -464,6 +506,7 @@ export async function generateMathA12CurriculumReference(
       topics: generatedTopics,
     };
 
+    /** Cliente PostgreSQL reservado para a transação de persistência. */
     const client = await pool.connect();
     try {
       await persistCurriculumDraft(
@@ -515,12 +558,14 @@ export async function generateCurriculumForDocument(
     throw new Error("O ID do documento tem de ser um inteiro positivo.");
   }
 
+  /** Documento licenciado que será usado para gerar conteúdos curriculares. */
   const documentResult = await pool.query<CurriculumDocument>(
     `SELECT id, source_id, title, license_url, processing_status
      FROM documents
      WHERE id = $1`,
     [documentId],
   );
+  /** Documento encontrado para validar licença e estado de processamento. */
   const document = documentResult.rows[0];
   if (!document) {
     throw new Error(`O documento ${documentId} não existe.`);
@@ -537,6 +582,7 @@ export async function generateCurriculumForDocument(
     throw new Error("O documento tem de ter o texto extraído antes da geração.");
   }
 
+  /** Páginas extraídas que serão enviadas ao gerador curricular. */
   const pagesResult = await pool.query<CurriculumDocumentPage>(
     `SELECT id, page_number, extracted_text
      FROM document_pages
@@ -548,6 +594,7 @@ export async function generateCurriculumForDocument(
     throw new Error("O documento não tem páginas com texto extraído.");
   }
 
+  /** Trabalho criado para acompanhar a geração do documento. */
   const jobResult = await pool.query<{ id: number }>(
     `INSERT INTO ingestion_jobs
        (source_id, document_id, job_type, status, started_at)
@@ -555,12 +602,14 @@ export async function generateCurriculumForDocument(
      RETURNING id`,
     [document.source_id, document.id],
   );
+  /** Identificador do trabalho atualizado após a geração. */
   const jobId = jobResult.rows[0]?.id;
   if (jobId === undefined) {
     throw new Error("Não foi possível criar o trabalho de geração curricular.");
   }
 
   try {
+    /** Rascunho curricular gerado a partir das páginas extraídas. */
     const generation = await generateCurriculumDraft(
       pagesResult.rows.map((page) => ({
         pageNumber: page.page_number,
@@ -568,6 +617,7 @@ export async function generateCurriculumForDocument(
       })),
       providers,
     );
+    /** Cliente PostgreSQL reservado para a transação de persistência. */
     const client = await pool.connect();
     try {
       await persistCurriculumDraft(

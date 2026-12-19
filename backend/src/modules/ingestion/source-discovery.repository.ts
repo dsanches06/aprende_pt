@@ -29,6 +29,7 @@ function describeError(error: unknown): string {
     return "Erro desconhecido na descoberta.";
   }
 
+  /** Causa original incluída no erro, quando disponível. */
   const cause = error.cause;
   return cause instanceof Error
     ? `${error.message}: ${cause.message}`
@@ -41,17 +42,22 @@ async function storeReferences(
   sourceId: number,
   references: PdfReference[],
 ): Promise<{ documents: StoredDocument[]; insertedCount: number }> {
+  /** Cliente PostgreSQL reservado para guardar referências atomicamente. */
   const client = await pool.connect();
+  /** Documentos encontrados ou inseridos durante a descoberta. */
   const documents: StoredDocument[] = [];
   let insertedCount = 0;
 
   try {
     await client.query("BEGIN");
 
+    /** Processa cada referência recolhida pelo conector da fonte. */
     for (const reference of references) {
+      /** Licença aberta normalizada ou null quando não foi verificada. */
       const licenseUrl = isOpenLicenseUrl(reference.licenseUrl)
         ? reference.licenseUrl
         : null;
+      /** Documento existente para a fonte e URL em processamento. */
       const existingResult = await client.query<{
         id: number;
         processing_status: string;
@@ -68,6 +74,7 @@ async function storeReferences(
       let document = existingResult.rows[0];
       if (document) {
         if (licenseUrl && !isOpenLicenseUrl(document.license_url ?? undefined)) {
+          /** Resultado da atualização da licença do documento existente. */
           const updatedResult = await client.query<{
             id: number;
             processing_status: string;
@@ -82,6 +89,7 @@ async function storeReferences(
           document = updatedResult.rows[0];
         }
       } else {
+        /** Resultado da criação de um documento ainda não registado. */
         const insertedResult = await client.query<{
           id: number;
           processing_status: string;
@@ -131,11 +139,13 @@ async function persistExtractedPages(
   documentId: number,
   pages: Awaited<ReturnType<typeof extractPdfPages>>,
 ): Promise<void> {
+  /** Cliente reservado para persistir páginas e estado do documento. */
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
 
+    /** Grava cada página extraída na base de dados. */
     for (const page of pages) {
       await client.query(
         `INSERT INTO document_pages
@@ -183,8 +193,10 @@ async function processLicensedDocument(
   );
 
   try {
+    /** Bytes descarregados do PDF para extração temporária. */
     const pdfBytes = await fetchPdf(document.reference.url);
     await withTemporaryPdf(pdfBytes, async (filePath) => {
+      /** Páginas extraídas antes de serem persistidas. */
       const pages = await extractPdfPages(filePath);
       await persistExtractedPages(pool, document.id, pages);
     });
@@ -205,22 +217,26 @@ export async function runSourceDiscovery(
   sourceUrl: string,
   discover: () => Promise<PdfSourceDiscovery>,
 ): Promise<SourceDiscoveryResult> {
+  /** Fonte educativa correspondente ao URL pedido. */
   const sourceResult = await pool.query<{ id: number }>(
     "SELECT id FROM educational_sources WHERE url = $1",
     [sourceUrl],
   );
+  /** Identificador usado para relacionar o trabalho de descoberta. */
   const sourceId = sourceResult.rows[0]?.id;
 
   if (sourceId === undefined) {
     throw new Error(`A fonte ${sourceUrl} não existe; executa primeiro seed.sql.`);
   }
 
+  /** Registo inicial do trabalho de recolha da fonte. */
   const jobResult = await pool.query<{ id: number }>(
     `INSERT INTO ingestion_jobs (source_id, job_type, status, started_at)
      VALUES ($1, 'collection', 'processing', CURRENT_TIMESTAMP)
      RETURNING id`,
     [sourceId],
   );
+  /** Identificador do trabalho atualizado ao terminar o processamento. */
   const jobId = jobResult.rows[0]?.id;
 
   if (jobId === undefined) {
@@ -229,13 +245,17 @@ export async function runSourceDiscovery(
 
   let jobFinalized = false;
   try {
+    /** Referências e método de transferência devolvidos pelo conector. */
     const source = await discover();
+    /** Documentos persistidos associados às referências descobertas. */
     const stored = await storeReferences(pool, sourceId, source.references);
+    /** Falhas individuais acumuladas durante o processamento dos PDFs. */
     const failures: string[] = [];
     let licensedCount = 0;
     let processedCount = 0;
     let skippedLicenseCount = 0;
 
+    /** Processa apenas documentos que têm uma licença aberta verificada. */
     for (const document of stored.documents) {
       if (!isOpenLicenseUrl(document.licenseUrl ?? undefined)) {
         skippedLicenseCount += 1;
@@ -257,6 +277,7 @@ export async function runSourceDiscovery(
       }
     }
 
+    /** Contadores finais usados para atualizar o trabalho de descoberta. */
     const result: SourceDiscoveryResult = {
       jobId,
       discoveredCount: source.references.length,

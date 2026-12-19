@@ -32,6 +32,7 @@ export function createSourceRepository(pool: Pool): SourceRepository {
   return {
     /** Lista as fontes educativas por nome. */
     async list() {
+      /** Linhas do catálogo ordenadas para apresentação na API. */
       const result = await pool.query<SourceRow>(
         `SELECT ${sourceColumns}
          FROM educational_sources
@@ -43,6 +44,7 @@ export function createSourceRepository(pool: Pool): SourceRepository {
 
     /** Obtém uma fonte pelo ID com uma consulta parametrizada. */
     async findById(id) {
+      /** Resultado da consulta parametrizada pelo identificador recebido. */
       const result = await pool.query<SourceRow>(
         `SELECT ${sourceColumns}
          FROM educational_sources

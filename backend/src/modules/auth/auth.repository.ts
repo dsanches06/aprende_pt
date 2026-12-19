@@ -25,16 +25,19 @@ function mapAuthUser(row: AuthUserRow): AuthUser {
 
 /** Repositório PostgreSQL dos dados de autenticação dos utilizadores. */
 export function createAuthRepository(pool: Pool): AuthRepository {
+  /** Procura um utilizador pelo email ou identificador da coluna indicada. */
   async function findBy(
     column: "email" | "id",
     value: string | number,
   ): Promise<AuthUser | null> {
+    /** Resultado da consulta autenticada ao utilizador. */
     const result = await pool.query<AuthUserRow>(
       `SELECT id, name, email, password_hash, user_type, status
        FROM users
        WHERE ${column} = $1`,
       [value],
     );
+    /** Linha encontrada para conversão ao modelo da API. */
     const row = result.rows[0];
     return row ? mapAuthUser(row) : null;
   }
@@ -43,6 +46,7 @@ export function createAuthRepository(pool: Pool): AuthRepository {
     findByEmail: (email) => findBy("email", email),
     findById: (id) => findBy("id", id),
     async createStudent(student: NewStudent) {
+      /** Resultado da criação de uma conta com papel de aluno. */
       const result = await pool.query<AuthUserRow>(
         `INSERT INTO users (name, email, password_hash, user_type, status)
          VALUES ($1, $2, $3, 'student', 'active')
@@ -50,6 +54,7 @@ export function createAuthRepository(pool: Pool): AuthRepository {
          RETURNING id, name, email, password_hash, user_type, status`,
         [student.name, student.email, student.passwordHash],
       );
+      /** Conta criada, ou ausência de linha se o email já estiver registado. */
       const row = result.rows[0];
       return row ? mapAuthUser(row) : null;
     },

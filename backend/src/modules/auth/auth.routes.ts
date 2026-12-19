@@ -24,6 +24,7 @@ function publicUser(user: AuthUser): PublicUser {
 
 /** Cria um token de sessão com a mesma duração para qualquer tipo de utilizador. */
 function createSession(app: FastifyInstance, user: AuthUser) {
+  /** Token assinado com o identificador da conta autenticada. */
   const token = app.jwt.sign({ sub: String(user.id) }, { expiresIn: "8h" });
   return { token, user: publicUser(user) };
 }
@@ -45,6 +46,7 @@ function requireUser(
       });
     }
 
+    /** Identificador numérico extraído do assunto do token JWT. */
     const userId = Number(request.user.sub);
     if (!Number.isSafeInteger(userId) || userId < 1) {
       return reply.code(401).send({
@@ -55,6 +57,7 @@ function requireUser(
       });
     }
 
+    /** Conta carregada para confirmar estado e papel do utilizador. */
     const user = await repository.findById(userId);
     if (!user || user.status !== "active") {
       return reply.code(401).send({
@@ -96,8 +99,11 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
   app.post<{ Body: { name?: unknown; email?: unknown; password?: unknown } }>(
     "/api/auth/register",
     async (request, reply) => {
+      /** Campos de registo recebidos do pedido. */
       const { name, email, password } = request.body ?? {};
+      /** Nome validado e sem espaços exteriores. */
       const normalizedName = typeof name === "string" ? name.trim() : "";
+      /** Email normalizado para comparação e persistência. */
       const normalizedEmail =
         typeof email === "string"
           ? email.trim().toLocaleLowerCase("pt-PT")
@@ -121,6 +127,7 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
         });
       }
 
+      /** Conta criada com papel de aluno e palavra-passe protegida. */
       const user = await options.repository.createStudent({
         name: normalizedName,
         email: normalizedEmail,
@@ -142,6 +149,7 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
   app.post<{ Body: { email?: unknown; password?: unknown } }>(
     "/api/auth/login",
     async (request, reply) => {
+      /** Credenciais recebidas para iniciar sessão. */
       const { email, password } = request.body ?? {};
       if (
         typeof email !== "string" ||
@@ -158,6 +166,7 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
         });
       }
 
+      /** Conta associada ao email normalizado. */
       const user = await options.repository.findByEmail(
         email.trim().toLocaleLowerCase("pt-PT"),
       );
@@ -182,7 +191,9 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
     "/api/auth/me",
     { preHandler: requireUser(options.repository) },
     async (request, reply) => {
+      /** Identificador numérico extraído do assunto do token JWT. */
       const userId = Number(request.user.sub);
+      /** Conta atual consultada para confirmar o estado antes da resposta. */
       const user = await options.repository.findById(userId);
       if (!user || user.status !== "active") {
         return reply.code(401).send({

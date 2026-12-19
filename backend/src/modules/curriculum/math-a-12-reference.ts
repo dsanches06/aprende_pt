@@ -96,11 +96,14 @@ export function formatMathA12CurriculumReference(
   selectedTopic?: (typeof MATH_A_12_CURRICULUM_REFERENCE.topics)[number],
   selectedSubtopic?: (typeof MATH_A_12_CURRICULUM_REFERENCE.topics)[number]["subtopics"][number],
 ): string {
+  /** Temas de referência selecionados ou a lista curricular completa. */
   const topics = selectedTopic
     ? [selectedTopic]
     : MATH_A_12_CURRICULUM_REFERENCE.topics;
+  /** Texto organizado dos temas e objetivos para orientar a geração. */
   const topicText = topics
     .map((topic) => {
+      /** Subtemas limitados à seleção, quando aplicável. */
       const subtopics =
         selectedTopic === topic && selectedSubtopic
           ? [selectedSubtopic]

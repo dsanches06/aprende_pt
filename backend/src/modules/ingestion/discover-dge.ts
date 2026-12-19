@@ -16,6 +16,7 @@ async function respectDgeRequestInterval(
   pool: Pool,
   sourceId: number,
 ): Promise<void> {
+  /** Último trabalho de recolha usado para calcular o intervalo de espera. */
   const result = await pool.query<{ created_at: Date }>(
     `SELECT created_at
      FROM ingestion_jobs
@@ -24,12 +25,14 @@ async function respectDgeRequestInterval(
      LIMIT 1`,
     [sourceId],
   );
+  /** Data de criação do último trabalho DGE, se existir. */
   const lastJobAt = result.rows[0]?.created_at;
 
   if (!lastJobAt) {
     return;
   }
 
+  /** Tempo restante antes de iniciar outro pedido ao conector DGE. */
   const waitMilliseconds =
     DGE_REQUEST_INTERVAL_MS - (Date.now() - lastJobAt.getTime());
 
@@ -43,10 +46,12 @@ export async function runDgeDiscovery(
   pool: Pool,
   discover: () => Promise<PdfSourceDiscovery> = discoverDgeSource,
 ): Promise<SourceDiscoveryResult> {
+  /** Fonte educativa DGE previamente registada na base de dados. */
   const sourceResult = await pool.query<{ id: number }>(
     "SELECT id FROM educational_sources WHERE url = $1",
     [DGE_CURRICULUM_URL],
   );
+  /** Identificador usado para aplicar o intervalo mínimo entre pedidos. */
   const sourceId = sourceResult.rows[0]?.id;
 
   if (sourceId === undefined) {
@@ -59,14 +64,17 @@ export async function runDgeDiscovery(
 
 /** Executa a descoberta DGE e fecha o pool mesmo quando ocorre uma falha. */
 async function main(): Promise<void> {
+  /** URL da base de dados usada para executar a descoberta. */
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error("DATABASE_URL tem de estar definida para descobrir documentos.");
   }
 
+  /** Pool PostgreSQL partilhado durante o trabalho de descoberta. */
   const pool = createDatabasePool(databaseUrl);
   try {
     await pool.query("SELECT 1");
+    /** Resultado resumido da descoberta apresentado ao operador. */
     const result = await runDgeDiscovery(pool);
     console.log(JSON.stringify(result, null, 2));
   } finally {

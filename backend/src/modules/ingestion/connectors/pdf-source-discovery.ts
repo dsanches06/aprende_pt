@@ -13,7 +13,9 @@ export async function discoverPdfSource(
   sourceUrl: string,
   fetchResource: typeof fetch = fetch,
 ): Promise<PdfSourceDiscovery> {
+  /** Cliente que aplica a política robots antes de transferir recursos. */
   const client = await createRobotsAwareSourceClient(sourceUrl, fetchResource);
+  /** HTML da fonte que será analisado para encontrar ligações PDF. */
   const html = await client.fetchHtml(sourceUrl);
 
   return {

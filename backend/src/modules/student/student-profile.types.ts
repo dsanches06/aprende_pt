@@ -1,3 +1,4 @@
+/** Modelos e contratos do perfil académico e escolar do aluno. */
 /** Ano escolar disponível para associar a um perfil. */
 export type SchoolYear = {
   id: number;

@@ -4,6 +4,7 @@ import type {
   CurriculumReviewRepository,
 } from "./curriculum-review.types.js";
 
+/** Linha SQL de conteúdo de revisão antes de normalizar os campos públicos. */
 type ReviewContentRow = Omit<
   CurriculumReviewContent,
   | "createdAt"
@@ -19,6 +20,7 @@ type ReviewContentRow = Omit<
   subtopic: string;
 };
 
+/** Indica que um ou mais rascunhos mudaram antes da conclusão da revisão. */
 export class CurriculumReviewConflictError extends Error {
   constructor() {
     super("Um ou mais rascunhos já não estão disponíveis para revisão.");
@@ -33,9 +35,11 @@ async function updateDraftChild(
   updateSql: string,
   values: unknown[],
 ): Promise<boolean> {
+  /** Cliente reservado para bloquear e atualizar o conteúdo em transação. */
   const client: PoolClient = await pool.connect();
   try {
     await client.query("BEGIN");
+    /** Conteúdo bloqueado para confirmar que ainda pode ser editado. */
     const content = await client.query(
       `SELECT id
        FROM learning_contents
@@ -48,6 +52,7 @@ async function updateDraftChild(
       return false;
     }
 
+    /** Resultado da atualização do exercício ou pergunta dependente. */
     const result = await client.query(updateSql, values);
     await client.query("COMMIT");
     return result.rowCount === 1;
@@ -65,6 +70,7 @@ export function createCurriculumReviewRepository(
 ): CurriculumReviewRepository {
   return {
     async list() {
+      /** Conteúdos e campos associados pendentes de revisão docente. */
       const result = await pool.query<ReviewContentRow>(
         `SELECT lc.id, lc.title, lc.explanation,
                 COALESCE(lc.examples, '[]'::jsonb) AS examples,
@@ -121,6 +127,7 @@ export function createCurriculumReviewRepository(
     },
 
     async updateContent(id, content) {
+      /** Resultado da atualização dos campos editáveis do conteúdo. */
       const result = await pool.query(
         `UPDATE learning_contents
          SET title = $2, explanation = $3, examples = $4::jsonb,
@@ -185,10 +192,13 @@ export function createCurriculumReviewRepository(
     },
 
     async decide(ids, decision) {
+      /** Cliente reservado para aplicar a decisão de revisão atomicamente. */
       const client = await pool.connect();
+      /** Estado final correspondente à decisão docente recebida. */
       const status = decision === "approve" ? "published" : "archived";
       try {
         await client.query("BEGIN");
+        /** Conteúdos atualizados que ainda estavam disponíveis para revisão. */
         const result = await client.query<{ id: number }>(
           `UPDATE learning_contents
            SET status = $2, updated_at = CURRENT_TIMESTAMP

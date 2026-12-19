@@ -20,9 +20,11 @@ export async function withTemporaryPdf<T>(
   pdfBytes: Uint8Array,
   processFile: (filePath: string) => Promise<T>,
 ): Promise<T> {
+  /** Diretório temporário isolado para guardar o PDF durante o processamento. */
   const temporaryDirectory = await mkdtemp(
     join(tmpdir(), "aprende-pt-pdf-"),
   );
+  /** Caminho do ficheiro temporário que será entregue ao processador. */
   const temporaryPath = join(temporaryDirectory, "document.pdf");
 
   try {
@@ -37,24 +39,31 @@ export async function withTemporaryPdf<T>(
 export async function extractPdfPages(
   filePath: string,
 ): Promise<ExtractedPdfPage[]> {
+  /** Bytes do PDF carregados do caminho temporário ou local. */
   const bytes = new Uint8Array(await readFile(filePath));
+  /** Tarefa PDF.js mantida até concluir a extração de todas as páginas. */
   const loadingTask = getDocument({
     data: bytes,
     useSystemFonts: true,
   });
 
   try {
+    /** Documento PDF carregado para validar limites e percorrer páginas. */
     const document = await loadingTask.promise;
     if (document.numPages > MAX_PDF_PAGES) {
       throw new Error("O PDF excede o limite de páginas permitido.");
     }
 
+    /** Páginas extraídas que serão devolvidas ao chamador. */
     const pages: ExtractedPdfPage[] = [];
     let totalCharacters = 0;
 
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
+      /** Página PDF atualmente processada. */
       const page = await document.getPage(pageNumber);
+      /** Elementos de texto fornecidos pelo PDF.js para esta página. */
       const content = await page.getTextContent();
+      /** Texto da página unido e normalizado para consumo posterior. */
       const extractedText = content.items
         .map((item) => ("str" in item ? item.str : ""))
         .join(" ")

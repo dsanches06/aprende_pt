@@ -26,6 +26,7 @@ type BuildAppOptions = {
 
 /** Cria a aplicação Fastify com as rotas comuns e os módulos da API. */
 export function buildApp(options: BuildAppOptions) {
+  /** Instância Fastify configurada com plugins e rotas da aplicação. */
   const app = Fastify({ logger: options.logger ?? false });
   app.register(cors, {
     origin: options.frontendOrigin ?? "http://localhost:5173",

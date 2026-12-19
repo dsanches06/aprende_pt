@@ -14,6 +14,7 @@ const EDUQA_ARCHIVE_HOST = "arquivo-provas.s3.eu-west-1.amazonaws.com";
 export function parseEduqaArchiveIndexUrl(html: string): string {
   let currentHref: string | undefined;
   let archiveIndexUrl: string | undefined;
+  /** Parser HTML usado para recolher o destino do índice oficial. */
   const parser = new Parser({
     /** Guarda o href de cada âncora do catálogo oficial. */
     onopentag(name, attributes) {
@@ -29,6 +30,7 @@ export function parseEduqaArchiveIndexUrl(html: string): string {
       }
 
       try {
+        /** URL candidata resolvida a partir do link encontrado na página. */
         const candidate = new URL(currentHref, EDUQA_ARCHIVE_URL);
         if (
           candidate.protocol === "https:" &&
@@ -62,16 +64,21 @@ export function parseEduqaArchiveIndexUrl(html: string): string {
 export async function discoverEduqaSource(
   fetchPage: typeof fetch = fetch,
 ): Promise<PdfSourceDiscovery> {
+  /** Cliente limitado pela política robots do site oficial da EduQA. */
   const officialClient = await createRobotsAwareSourceClient(
     EDUQA_ARCHIVE_URL,
     fetchPage,
   );
+  /** HTML da página oficial que aponta para o arquivo S3. */
   const officialPage = await officialClient.fetchHtml(EDUQA_ARCHIVE_URL);
+  /** URL do índice S3 validado contra o host oficial esperado. */
   const archiveIndexUrl = parseEduqaArchiveIndexUrl(officialPage);
+  /** Cliente limitado pela política robots do arquivo S3. */
   const archiveClient = await createRobotsAwareSourceClient(
     archiveIndexUrl,
     fetchPage,
   );
+  /** HTML do índice que contém as referências dos documentos. */
   const archiveHtml = await archiveClient.fetchHtml(archiveIndexUrl);
 
   return {

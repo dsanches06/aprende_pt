@@ -7,6 +7,7 @@ import { generateMathA12CurriculumReference } from "./curriculum-generation.repo
 
 /** Gera rascunhos originais a partir da referência curricular da DGE. */
 async function main(): Promise<void> {
+  /** Identificador da referência fornecido como argumento do comando. */
   const documentId = Number(process.argv[2]);
   if (!Number.isInteger(documentId) || documentId < 1) {
     throw new Error(
@@ -14,15 +15,19 @@ async function main(): Promise<void> {
     );
   }
 
+  /** URL da base de dados usada para carregar e guardar conteúdos. */
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error("DATABASE_URL tem de estar definida para gerar conteúdos.");
   }
 
+  /** Fornecedores de IA configurados para gerar rascunhos curriculares. */
   const providers = createCurriculumAIProviders(readCurriculumAIConfig());
+  /** Pool PostgreSQL partilhado durante a execução do comando. */
   const pool = createDatabasePool(databaseUrl);
   try {
     await pool.query("SELECT 1");
+    /** Resumo da geração apresentado ao operador no terminal. */
     const result = await generateMathA12CurriculumReference(
       pool,
       documentId,

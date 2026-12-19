@@ -27,6 +27,7 @@ export type CurriculumExerciseDraft = {
   questions: CurriculumQuestionDraft[];
 };
 
+/** Campos editáveis de um exercício, sem perguntas associadas. */
 export type CurriculumExerciseFields = Omit<
   CurriculumExerciseDraft,
   "questions"
@@ -42,6 +43,7 @@ export type CurriculumContentDraft = {
   exercises: CurriculumExerciseDraft[];
 };
 
+/** Campos editáveis de um conteúdo, sem exercícios associados. */
 export type CurriculumContentFields = Omit<CurriculumContentDraft, "exercises">;
 
 /** Objetivo curricular com referência à página de origem. */
@@ -155,7 +157,9 @@ export function parseCurriculumQuestionDraft(
   value: unknown,
   path: string,
 ): CurriculumQuestionDraft {
+  /** Objeto validado que contém os campos da pergunta. */
   const record = requireRecord(value, path);
+  /** Tipo de pergunta declarado no rascunho. */
   const type = record.type;
   if (
     type !== "multiple_choice" &&
@@ -175,6 +179,7 @@ export function parseCurriculumQuestionDraft(
     throw new Error(`${path}.options tem de ser null para este tipo de pergunta.`);
   }
 
+  /** Resposta correta que será verificada de acordo com o tipo. */
   const correctAnswer = record.correctAnswer;
   if (type === "multiple_choice") {
     if (
@@ -192,6 +197,7 @@ export function parseCurriculumQuestionDraft(
   }
 
   if (options) {
+    /** Opções normalizadas para detetar duplicados sem diferenças de caixa. */
     const normalizedOptions = options.map((option) =>
       option.normalize("NFC").trim().toLocaleLowerCase("pt-PT"),
     );
@@ -209,6 +215,7 @@ export function parseCurriculumQuestionDraft(
     throw new Error(`${path}.score tem de estar entre 0 e 100.`);
   }
 
+  /** Pergunta validada e normalizada antes de verificar consistência. */
   const question: CurriculumQuestionDraft = {
     prompt: requireString(record.prompt, `${path}.prompt`),
     type,
@@ -229,6 +236,7 @@ export function parseCurriculumExerciseFields(
   value: unknown,
   path = "exercise",
 ): CurriculumExerciseFields {
+  /** Objeto recebido com os campos do exercício. */
   const record = requireRecord(value, path);
   return {
     title: requireString(record.title, `${path}.title`, 255),
@@ -237,10 +245,12 @@ export function parseCurriculumExerciseFields(
   };
 }
 
+/** Valida um exercício completo e todas as perguntas associadas. */
 function parseExercise(
   value: unknown,
   path: string,
 ): CurriculumExerciseDraft {
+  /** Objeto recebido com os dados do exercício. */
   const record = requireRecord(value, path);
 
   return {
@@ -257,6 +267,7 @@ function parseContent(
   value: unknown,
   path: string,
 ): CurriculumContentDraft {
+  /** Objeto recebido com os dados do conteúdo. */
   const record = requireRecord(value, path);
 
   return {
@@ -281,6 +292,7 @@ export function parseCurriculumContentFields(
   value: unknown,
   path = "content",
 ): CurriculumContentFields {
+  /** Objeto recebido com os campos editáveis do conteúdo. */
   const record = requireRecord(value, path);
   return {
     title: requireString(record.title, `${path}.title`, 255),
@@ -302,7 +314,9 @@ function parseObjective(
   allowedPageNumbers: Set<number>,
   allowUnlinkedObjectives: boolean,
 ): CurriculumObjectiveDraft {
+  /** Objeto recebido com os dados do objetivo curricular. */
   const record = requireRecord(value, path);
+  /** Página de origem declarada para o objetivo. */
   const pageNumber = record.pageNumber;
   if (pageNumber === null && allowUnlinkedObjectives) {
     // Reference-only curricula do not have extracted PDF page numbers.
@@ -336,7 +350,9 @@ function parseSubtopic(
   allowedPageNumbers: Set<number>,
   allowUnlinkedObjectives: boolean,
 ): CurriculumSubtopicDraft {
+  /** Objeto recebido com os dados do subtema. */
   const record = requireRecord(value, path);
+  /** Objetivos do subtema validados contra as páginas do lote. */
   const objectives = requireArray(
     record.objectives,
     `${path}.objectives`,
@@ -349,15 +365,18 @@ function parseSubtopic(
       allowUnlinkedObjectives,
     ),
   );
+  /** Conteúdos do subtema validados individualmente. */
   const contents = requireArray(record.contents, `${path}.contents`, 20).map(
     (content, index) => parseContent(content, `${path}.contents[${index}]`),
   );
+  /** Descrições normalizadas para verificar referências dos conteúdos. */
   const objectiveDescriptions = new Set(
     objectives.map((objective) =>
       objective.description.normalize("NFC").trim().toLocaleLowerCase("pt-PT"),
     ),
   );
 
+  /** Confirma que os objetivos de cada conteúdo pertencem ao subtema. */
   for (const content of contents) {
     if (
       content.learningObjectives.some(
@@ -389,6 +408,7 @@ function parseTopic(
   allowedPageNumbers: Set<number>,
   allowUnlinkedObjectives: boolean,
 ): CurriculumTopicDraft {
+  /** Objeto recebido com os dados do tema curricular. */
   const record = requireRecord(value, path);
 
   return {
@@ -420,7 +440,9 @@ export function parseCurriculumBatch(
     throw new Error("O modelo não devolveu JSON válido.", { cause: error });
   }
 
+  /** Objeto principal da resposta JSON do modelo. */
   const record = requireRecord(parsed, "resposta");
+  /** Dados do ano escolar associados ao lote curricular. */
   const schoolYear = requireRecord(record.schoolYear, "schoolYear");
 
   return {

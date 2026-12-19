@@ -5,6 +5,7 @@ import {
 
 /** Importa um PDF local com a respetiva fonte e licença aberta verificada. */
 async function main(): Promise<void> {
+  /** Argumentos do ficheiro PDF, fonte, título e URLs de referência. */
   const [
     sourceIdArgument,
     pdfPath,
@@ -12,6 +13,7 @@ async function main(): Promise<void> {
     documentUrl,
     licenseUrl,
   ] = process.argv.slice(2);
+  /** Identificador numérico da fonte indicada na linha de comandos. */
   const sourceId = Number(sourceIdArgument);
 
   if (
@@ -28,14 +30,17 @@ async function main(): Promise<void> {
     );
   }
 
+  /** URL da base de dados onde o documento será importado. */
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error("DATABASE_URL tem de estar definida para importar o PDF.");
   }
 
+  /** Pool PostgreSQL partilhado durante a execução da importação. */
   const pool = createDatabasePool(databaseUrl);
   try {
     await pool.query("SELECT 1");
+    /** Resultado da importação apresentado ao operador no terminal. */
     const result = await importCurriculumPdf(pool, {
       sourceId,
       pdfPath,

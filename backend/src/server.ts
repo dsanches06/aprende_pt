@@ -14,7 +14,9 @@ const host = process.env.HOST ?? "127.0.0.1";
 
 /** URL de ligação à base PostgreSQL, carregada do ambiente. */
 const databaseUrl = process.env.DATABASE_URL;
+/** Segredo configurado para assinar e verificar tokens JWT. */
 const jwtSecret = process.env.JWT_SECRET;
+/** Origem frontend permitida pelo servidor CORS. */
 const frontendOrigin =
   process.env.FRONTEND_ORIGIN ?? "http://localhost:5173";
 

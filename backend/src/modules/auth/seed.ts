@@ -16,7 +16,9 @@ function readHiddenPassword(prompt: string): Promise<string> {
 
   return new Promise((resolve, reject) => {
     let password = "";
+    /** Processa caracteres sem apresentar a palavra-passe no terminal. */
     const handleInput = (buffer: Buffer) => {
+      /** Caracteres recebidos na sequência de entrada do terminal. */
       for (const character of buffer.toString("utf8")) {
         if (character === "\u0003") {
           stdin.setRawMode(false);
@@ -46,23 +48,29 @@ function readHiddenPassword(prompt: string): Promise<string> {
   });
 }
 
+/** URL da base de dados onde o seed será executado. */
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
   throw new Error("DATABASE_URL tem de estar definida para executar o seed.");
 }
 
+/** Palavra-passe escolhida para a conta docente. */
 const password = await readHiddenPassword(
   "Escolhe a palavra-passe da conta teacher: ",
 );
+/** Confirmação exigida antes de criar a conta docente. */
 const confirmation = await readHiddenPassword("Confirma a palavra-passe: ");
 if (password !== confirmation) {
   throw new Error("As palavras-passe não coincidem; o seed foi cancelado.");
 }
+/** Hash seguro da palavra-passe que será fornecido ao seed SQL. */
 const passwordHash = await hashPassword(password);
+/** Conteúdo SQL responsável por criar a conta docente. */
 const seedSql = await readFile(
   new URL("../../../../database/postgresql/seed.sql", import.meta.url),
   "utf8",
 );
+/** Pool usado apenas durante a execução do seed. */
 const pool = createDatabasePool(databaseUrl);
 try {
   await executeSeed(pool, passwordHash, seedSql);

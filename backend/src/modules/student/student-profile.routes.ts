@@ -6,11 +6,13 @@ import type {
   StudentProfileRepository,
 } from "./student-profile.types.js";
 
+/** Repositórios necessários para autenticar e persistir o perfil do aluno. */
 type StudentProfileRouteOptions = {
   authRepository: AuthRepository;
   repository: StudentProfileRepository;
 };
 
+/** Confirma que o valor é um objeto simples e não um array. */
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -19,6 +21,7 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 const studentProfileRoutes: FastifyPluginAsync<
   StudentProfileRouteOptions
 > = async (app, options) => {
+  /** Verificação de autenticação partilhada pelas rotas do módulo. */
   const preHandler = requireStudent(options.authRepository);
 
   app.get(
@@ -45,6 +48,7 @@ const studentProfileRoutes: FastifyPluginAsync<
     "/api/student/profile",
     { preHandler },
     async (request, reply) => {
+      /** Campos editáveis recebidos para criar ou atualizar o perfil. */
       const {
         schoolYearId,
         academicGoal,
@@ -69,6 +73,7 @@ const studentProfileRoutes: FastifyPluginAsync<
         });
       }
 
+      /** Dados normalizados para persistência do perfil académico. */
       const profileInput: StudentProfileInput = {
         schoolYearId,
         academicGoal:
@@ -79,6 +84,7 @@ const studentProfileRoutes: FastifyPluginAsync<
           ? learningPreferences
           : null,
       };
+      /** Perfil atualizado ou inexistente quando o ano escolar não é válido. */
       const profile = await options.repository.save(
         Number(request.user.sub),
         profileInput,

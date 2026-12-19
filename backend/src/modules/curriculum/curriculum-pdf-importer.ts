@@ -65,6 +65,7 @@ export async function importCurriculumPdf(
     throw new Error("O ficheiro indicado tem de ter extensão .pdf.");
   }
 
+  /** Metadados do ficheiro local antes da leitura do PDF. */
   const fileStats = await stat(input.pdfPath);
   if (!fileStats.isFile() || fileStats.size === 0) {
     throw new Error("O caminho indicado não é um ficheiro PDF válido.");
@@ -73,22 +74,29 @@ export async function importCurriculumPdf(
     throw new Error("O PDF excede o limite de 50 MB.");
   }
 
+  /** Conteúdo binário do PDF validado antes da extração. */
   const pdfBytes = await readFile(input.pdfPath);
+  /** Cabeçalho inicial usado para confirmar o formato do ficheiro. */
   const pdfHeader = pdfBytes.subarray(0, 1_024).toString("ascii");
   if (!pdfHeader.includes("%PDF-")) {
     throw new Error("O ficheiro não contém um cabeçalho PDF válido.");
   }
 
+  /** Páginas extraídas do PDF sem manter uma cópia temporária após o uso. */
   const pages = await withTemporaryPdf(pdfBytes, extractPdfPages);
+  /** Hash do documento usado para detetar importações duplicadas. */
   const contentHash = createHash("sha256").update(pdfBytes).digest("hex");
+  /** Total de caracteres extraídos de todas as páginas. */
   const extractedCharacters = pages.reduce(
     (total, page) => total + page.extractedText.length,
     0,
   );
+  /** Cliente PostgreSQL reservado para a transação de importação. */
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
+    /** Confirma a existência da fonte educativa indicada. */
     const sourceResult = await client.query<{ id: number }>(
       "SELECT id FROM educational_sources WHERE id = $1",
       [input.sourceId],
@@ -97,6 +105,7 @@ export async function importCurriculumPdf(
       throw new Error(`A fonte ${input.sourceId} não existe na base de dados.`);
     }
 
+    /** Resultado da inserção, omitida quando o hash já existe. */
     const documentResult = await client.query<{ id: number }>(
       `INSERT INTO documents
          (source_id, title, url, mime_type, license_url, content_hash,
@@ -112,9 +121,11 @@ export async function importCurriculumPdf(
         contentHash,
       ],
     );
+    /** Identificador do documento criado, se ainda não tinha sido importado. */
     const newDocumentId = documentResult.rows[0]?.id;
 
     if (newDocumentId === undefined) {
+      /** Registo existente encontrado pelo hash do PDF. */
       const existingResult = await client.query<{
         id: number;
         source_id: number | null;
@@ -126,6 +137,7 @@ export async function importCurriculumPdf(
          WHERE content_hash = $1`,
         [contentHash],
       );
+      /** Documento existente validado contra fonte, licença e estado. */
       const existingDocument = existingResult.rows[0];
       if (!existingDocument) {
         throw new Error("Não foi possível localizar o PDF já importado.");
@@ -140,6 +152,7 @@ export async function importCurriculumPdf(
         );
       }
 
+      /** Quantidade de páginas já persistidas para o documento existente. */
       const existingPagesResult = await client.query<{ page_count: string }>(
         `SELECT count(*)::text AS page_count
          FROM document_pages
@@ -155,6 +168,7 @@ export async function importCurriculumPdf(
       };
     }
 
+    /** Persiste o texto extraído de cada página do documento. */
     for (const page of pages) {
       await client.query(
         `INSERT INTO document_pages

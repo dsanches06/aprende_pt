@@ -7,14 +7,17 @@ import { runSourceDiscovery } from "./source-discovery.repository.js";
 
 /** Executa a descoberta de metadados do Estudo Autónomo. */
 async function main(): Promise<void> {
+  /** URL da base de dados usada para executar a descoberta. */
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error("DATABASE_URL tem de estar definida para descobrir documentos.");
   }
 
+  /** Pool PostgreSQL partilhado durante o trabalho de descoberta. */
   const pool = createDatabasePool(databaseUrl);
   try {
     await pool.query("SELECT 1");
+    /** Resultado resumido da descoberta apresentado ao operador. */
     const result = await runSourceDiscovery(
       pool,
       ESTUDO_AUTONOMO_URL,

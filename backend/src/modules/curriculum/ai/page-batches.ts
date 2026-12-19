@@ -20,15 +20,18 @@ export type CurriculumPageBatch = {
 export function createCurriculumPageBatches(
   pages: CurriculumTextPage[],
 ): CurriculumPageBatch[] {
+  /** Páginas com conteúdo útil, excluindo as que não têm texto extraído. */
   const nonEmptyPages = pages.filter((page) => page.extractedText.trim());
   if (nonEmptyPages.length === 0) {
     throw new Error("O documento não contém texto curricular para processar.");
   }
 
+  /** Lotes construídos respeitando o limite de caracteres por pedido. */
   const batches: CurriculumPageBatch[] = [];
   let currentPages: CurriculumTextPage[] = [];
   let currentCharacters = 0;
 
+  /** Distribui as páginas válidas pelos lotes, mantendo a ordem original. */
   for (const page of nonEmptyPages) {
     if (page.extractedText.length > MAX_BATCH_CHARACTERS) {
       throw new Error(

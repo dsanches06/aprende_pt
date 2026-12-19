@@ -20,6 +20,7 @@ const sourcesRoutes: FastifyPluginAsync<SourcesRouteOptions> = async (
   app.get<{ Params: { id: string } }>(
     "/api/sources/:id",
     async (request, reply) => {
+      /** Identificador numérico convertido a partir do parâmetro da rota. */
       const id = Number(request.params.id);
       if (!Number.isSafeInteger(id) || id < 1) {
         return reply.code(400).send({
@@ -30,6 +31,7 @@ const sourcesRoutes: FastifyPluginAsync<SourcesRouteOptions> = async (
         });
       }
 
+      /** Fonte educativa correspondente ao identificador validado. */
       const source = await options.repository.findById(id);
       if (!source) {
         return reply.code(404).send({

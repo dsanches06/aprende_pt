@@ -30,7 +30,9 @@ export type StudentExerciseQuestion = {
   id: number;
   prompt: string;
   type: StudentQuestionType;
+  /** É null em perguntas abertas e verdadeiro/falso. */
   options: string[] | null;
+  /** Pontuação máxima atribuída a uma resposta correta. */
   score: number;
 };
 
@@ -49,6 +51,7 @@ export type StudentAnswerInput = {
 /** Resultado público da correção de uma resposta. */
 export type StudentAnswerResult = {
   questionId: number;
+  /** É null quando a resposta aberta ainda requer avaliação manual. */
   correct: boolean | null;
   scoreAwarded: number;
   feedback: string;
@@ -60,6 +63,7 @@ export type StudentAttemptResult = {
   attempt: number;
   score: number;
   maxScore: number;
+  /** Número de respostas abertas que aguardam revisão docente. */
   pendingReviewCount: number;
   answers: StudentAnswerResult[];
 };
@@ -69,8 +73,11 @@ export type StudentLearningProgress = {
   subject: string;
   topic: string;
   subtopic: string;
+  /** Percentagem de exercícios publicados já concluídos, entre 0 e 100. */
   completionPercentage: number;
+  /** Só é mastered com todos os exercícios concluídos e pelo menos 80% da pontuação. */
   masteryLevel: "not_started" | "in_progress" | "mastered";
+  /** Data ISO da atividade mais recente, ou null quando ainda não existe. */
   lastActivityAt: string | null;
 };
 
@@ -89,9 +96,12 @@ export type StudentAttemptHistory = {
   assessmentId: number;
   exerciseId: number;
   attempt: number;
+  /** Estado da tentativa, incluindo submissões ainda não concluídas. */
   status: "not_started" | "in_progress" | "completed" | "expired";
+  /** Pontuações podem ser null enquanto a tentativa não estiver concluída. */
   score: number | null;
   maxScore: number | null;
+  /** Datas ISO podem ser null antes do início ou da conclusão da tentativa. */
   startedAt: string | null;
   completedAt: string | null;
   answers: StudentAttemptAnswerHistory[];
@@ -111,12 +121,12 @@ export interface StudentLearningRepository {
   listPublishedContents(
     schoolYearId: number,
   ): Promise<StudentLearningContent[]>;
-  /** Devolve um exercício publicado sem informação de correção. */
+  /** Devolve um exercício publicado sem informação de correção, ou null se indisponível. */
   findPublishedExercise(
     schoolYearId: number,
     exerciseId: number,
   ): Promise<StudentLearningExercise | null>;
-  /** Corrige e regista uma tentativa numa transação. */
+  /** Regista respostas para todas as perguntas; devolve null se o exercício estiver indisponível. */
   submitAttempt(
     userId: number,
     schoolYearId: number,
@@ -128,7 +138,7 @@ export interface StudentLearningRepository {
     userId: number,
     schoolYearId: number,
   ): Promise<StudentLearningProgress[]>;
-  /** Lista as tentativas do aluno para um exercício do seu ano escolar. */
+  /** Lista até 50 tentativas mais recentes do aluno para o exercício indicado. */
   listAttempts(
     userId: number,
     schoolYearId: number,

@@ -6,6 +6,7 @@ export async function executeSeed(
   passwordHash: string,
   seedSql: string,
 ): Promise<void> {
+  /** Cliente reservado para executar o seed na mesma sessão PostgreSQL. */
   const client = await pool.connect();
   let sessionConfigured = false;
   try {

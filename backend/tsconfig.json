@@ -1,3 +1,4 @@
+// Opções de compilação do código TypeScript de produção do backend.
 {
   "compilerOptions": {
     "target": "ES2022",

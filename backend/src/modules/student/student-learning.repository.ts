@@ -10,6 +10,7 @@ import type {
 } from "./student-learning.types.js";
 import { InvalidStudentSubmissionError } from "./student-learning.types.js";
 
+/** Linha SQL de uma pergunta pertencente a um exercício publicado. */
 type PublishedExerciseQuestionRow = StudentExerciseQuestion & {
   exerciseId: number;
   title: string;
@@ -17,6 +18,7 @@ type PublishedExerciseQuestionRow = StudentExerciseQuestion & {
   difficulty: "easy" | "medium" | "hard";
 };
 
+/** Dados persistidos de uma pergunta necessários à correção. */
 type GradingQuestionRow = {
   id: number;
   type: StudentQuestionType;
@@ -25,11 +27,13 @@ type GradingQuestionRow = {
   score: number | string;
 };
 
+/** Identificador e subtema do exercício bloqueado na submissão. */
 type LockedExerciseRow = {
   id: number;
   subtopic_id: number;
 };
 
+/** Linha SQL de progresso antes da normalização dos campos numéricos. */
 type LearningProgressRow = Omit<
   StudentLearningProgress,
   "completionPercentage" | "lastActivityAt"
@@ -38,6 +42,7 @@ type LearningProgressRow = Omit<
   lastActivityAt: Date | string | null;
 };
 
+/** Linha SQL com o resumo de uma tentativa anterior. */
 type AssessmentHistoryRow = {
   assessmentId: number;
   exerciseId: number;
@@ -49,6 +54,7 @@ type AssessmentHistoryRow = {
   completedAt: Date | string | null;
 };
 
+/** Linha SQL com uma resposta guardada no histórico de tentativas. */
 type AnswerHistoryRow = {
   assessmentId: number;
   questionId: number;
@@ -59,6 +65,7 @@ type AnswerHistoryRow = {
   answeredAt: Date | string;
 };
 
+/** Normaliza datas opcionais ou obrigatórias para o formato ISO. */
 function toIsoString(value: Date | string): string;
 function toIsoString(value: Date | string | null): string | null;
 function toIsoString(value: Date | string | null): string | null {
@@ -70,6 +77,7 @@ function toIsoString(value: Date | string | null): string | null {
     : new Date(value).toISOString();
 }
 
+/** Compara respostas objetivas e deixa respostas abertas pendentes de revisão. */
 function isCorrectAnswer(
   question: GradingQuestionRow,
   answer: string | boolean,
@@ -80,10 +88,12 @@ function isCorrectAnswer(
   return answer === question.correct_answer;
 }
 
+/** Rejeita respostas que não correspondam ao formato publicado da pergunta. */
 function validateAnswerType(
   question: GradingQuestionRow,
   answer: string | boolean,
 ): void {
+  /** Indica se a resposta corresponde ao tipo e às opções da pergunta. */
   const validAnswer =
     question.type === "multiple_choice"
       ? typeof answer === "string" &&
@@ -99,6 +109,7 @@ function validateAnswerType(
   }
 }
 
+/** Cria a mensagem de retorno correspondente ao resultado da correção. */
 function answerFeedback(correct: boolean | null): string {
   if (correct === null) {
     return "Resposta aberta guardada; precisa de avaliação.";
@@ -106,6 +117,7 @@ function answerFeedback(correct: boolean | null): string {
   return correct ? "Resposta correta." : "Resposta incorreta.";
 }
 
+/** Atualiza o progresso do aluno após a conclusão de uma tentativa. */
 async function updateLearningProgress(
   client: PoolClient,
   userId: number,
@@ -171,6 +183,7 @@ export function createStudentLearningRepository(
 ): StudentLearningRepository {
   return {
     async listPublishedContents(schoolYearId) {
+      /** Resultado com conteúdos publicados para o ano escolar. */
       const result = await pool.query<StudentLearningContent>(
         `SELECT lc.id, lc.title, lc.explanation,
                 COALESCE(lc.examples, '[]'::jsonb) AS examples,
@@ -202,6 +215,7 @@ export function createStudentLearningRepository(
     },
 
     async findPublishedExercise(schoolYearId, exerciseId) {
+      /** Perguntas públicas e dados do exercício encontrado. */
       const result = await pool.query<PublishedExerciseQuestionRow>(
         `SELECT e.id AS "exerciseId", e.title,
                 COALESCE(e.instructions, '') AS instructions,
@@ -219,7 +233,9 @@ export function createStudentLearningRepository(
          ORDER BY q.display_order`,
         [exerciseId, schoolYearId],
       );
+      /** Linhas ordenadas da consulta do exercício. */
       const rows = result.rows;
+      /** Primeira linha usada para verificar se o exercício existe. */
       const first = rows[0];
       if (!first) {
         return null;
@@ -241,11 +257,13 @@ export function createStudentLearningRepository(
     },
 
     async submitAttempt(userId, schoolYearId, exerciseId, answers) {
+      /** Ligação exclusiva para manter a submissão numa transação. */
       const client = await pool.connect();
       let transactionStarted = false;
       try {
         await client.query("BEGIN");
         transactionStarted = true;
+        /** Exercício publicado bloqueado contra alterações durante a submissão. */
         const exerciseResult = await client.query<LockedExerciseRow>(
           `SELECT e.id, e.subtopic_id
            FROM exercises AS e
@@ -260,6 +278,7 @@ export function createStudentLearningRepository(
            FOR UPDATE OF e`,
           [exerciseId, schoolYearId],
         );
+        /** Exercício autorizado para o ano escolar do aluno. */
         const exercise = exerciseResult.rows[0];
         if (!exercise) {
           await client.query("ROLLBACK");
@@ -267,6 +286,7 @@ export function createStudentLearningRepository(
           return null;
         }
 
+        /** Perguntas persistidas que serão usadas para validar e corrigir respostas. */
         const questionResult = await client.query<GradingQuestionRow>(
           `SELECT id, type, options, correct_answer, score
            FROM questions
@@ -275,7 +295,9 @@ export function createStudentLearningRepository(
            FOR SHARE`,
           [exerciseId],
         );
+        /** Perguntas do exercício na ordem definida no currículo. */
         const questions = questionResult.rows;
+        /** Respostas indexadas pelo identificador da pergunta. */
         const answersByQuestion = new Map(
           answers.map((answer) => [answer.questionId, answer.answer]),
         );
@@ -290,12 +312,15 @@ export function createStudentLearningRepository(
           );
         }
 
+        /** Respostas validadas e respetivos resultados de correção. */
         const gradedAnswers: Array<{
           question: GradingQuestionRow;
           answer: string | boolean;
           result: StudentAnswerResult;
         }> = [];
+        /** Perguntas processadas para validar a submissão completa. */
         for (const question of questions) {
+          /** Resposta submetida para a pergunta atualmente processada. */
           const answer = answersByQuestion.get(question.id);
           if (answer === undefined) {
             throw new InvalidStudentSubmissionError(
@@ -303,8 +328,11 @@ export function createStudentLearningRepository(
             );
           }
           validateAnswerType(question, answer);
+          /** Resultado automático, ou pendente para respostas abertas. */
           const correct = isCorrectAnswer(question, answer);
+          /** Pontuação máxima definida para a pergunta. */
           const score = Number(question.score);
+          /** Pontuação atribuída apenas a uma resposta correta. */
           const scoreAwarded = correct === true ? score : 0;
           gradedAnswers.push({
             question,
@@ -318,14 +346,17 @@ export function createStudentLearningRepository(
           });
         }
 
+        /** Soma da pontuação atribuída nesta tentativa. */
         const score = gradedAnswers.reduce(
           (total, graded) => total + graded.result.scoreAwarded,
           0,
         );
+        /** Soma da pontuação máxima possível nesta tentativa. */
         const maxScore = gradedAnswers.reduce(
           (total, graded) => total + Number(graded.question.score),
           0,
         );
+        /** Registo persistido que atribui o número seguinte à tentativa. */
         const attemptResult = await client.query<{
           id: number;
           attempt: number;
@@ -340,11 +371,13 @@ export function createStudentLearningRepository(
            RETURNING id, attempt`,
           [userId, exerciseId, score, maxScore],
         );
+        /** Identificador e sequência da tentativa recém-criada. */
         const assessment = attemptResult.rows[0];
         if (!assessment) {
           throw new Error("Não foi possível guardar a tentativa do exercício.");
         }
 
+        /** Respostas corrigidas persistidas na mesma transação da tentativa. */
         for (const graded of gradedAnswers) {
           await client.query(
             `INSERT INTO student_answers
@@ -385,6 +418,7 @@ export function createStudentLearningRepository(
     },
 
     async listProgress(userId, schoolYearId) {
+      /** Progresso do aluno no ano escolar indicado. */
       const result = await pool.query<LearningProgressRow>(
         `SELECT s.name AS subject, t.name AS topic, st.name AS subtopic,
                 lp.completion_percentage AS "completionPercentage",
@@ -406,6 +440,7 @@ export function createStudentLearningRepository(
     },
 
     async listAttempts(userId, schoolYearId, exerciseId) {
+      /** Tentativas mais recentes do aluno para o exercício indicado. */
       const assessments = await pool.query<AssessmentHistoryRow>(
         `SELECT a.id AS "assessmentId", a.exercise_id AS "exerciseId",
                 a.attempt, a.status, a.score, a.max_score AS "maxScore",
@@ -426,7 +461,9 @@ export function createStudentLearningRepository(
         return [];
       }
 
+      /** Identificadores usados para consultar respostas em lote. */
       const assessmentIds = assessments.rows.map((row) => row.assessmentId);
+      /** Respostas associadas às tentativas encontradas. */
       const answers = await pool.query<AnswerHistoryRow>(
         `SELECT sa.assessment_id AS "assessmentId",
                 sa.question_id AS "questionId", sa.answer, sa.correct,
@@ -438,8 +475,11 @@ export function createStudentLearningRepository(
          ORDER BY sa.assessment_id, q.display_order`,
         [assessmentIds],
       );
+      /** Respostas agrupadas pelo identificador da tentativa. */
       const answersByAssessment = new Map<number, AnswerHistoryRow[]>();
+      /** Agrupa as respostas carregadas pelo identificador da tentativa. */
       for (const answer of answers.rows) {
+        /** Respostas já agrupadas para a tentativa atual. */
         const history = answersByAssessment.get(answer.assessmentId) ?? [];
         history.push(answer);
         answersByAssessment.set(answer.assessmentId, history);

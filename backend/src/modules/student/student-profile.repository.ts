@@ -6,6 +6,7 @@ import type {
   StudentProfileRepository,
 } from "./student-profile.types.js";
 
+/** Linha devolvida pelo PostgreSQL ao carregar dados do perfil escolar. */
 type StudentProfileRow = {
   user_id: number;
   school_year_id: number;
@@ -35,6 +36,7 @@ export function createStudentProfileRepository(
 ): StudentProfileRepository {
   return {
     async listSchoolYears(): Promise<SchoolYear[]> {
+      /** Anos escolares disponíveis ordenados para apresentação. */
       const result = await pool.query<SchoolYear>(
         `SELECT id, name, level
          FROM school_years
@@ -44,6 +46,7 @@ export function createStudentProfileRepository(
     },
 
     async findByUserId(userId: number): Promise<StudentProfile | null> {
+      /** Resultado da consulta ao perfil associado à conta. */
       const result = await pool.query<StudentProfileRow>(
         `SELECT sp.user_id, sp.school_year_id,
                 sy.name AS school_year_name, sy.level AS school_year_level,
@@ -53,6 +56,7 @@ export function createStudentProfileRepository(
          WHERE sp.user_id = $1`,
         [userId],
       );
+      /** Linha encontrada para conversão ao modelo público. */
       const row = result.rows[0];
       return row ? mapStudentProfile(row) : null;
     },
@@ -61,6 +65,7 @@ export function createStudentProfileRepository(
       userId: number,
       profile: StudentProfileInput,
     ): Promise<StudentProfile | null> {
+      /** Perfil inserido ou atualizado, incluindo os dados do ano escolar. */
       const result = await pool.query<StudentProfileRow>(
         `WITH saved AS (
            INSERT INTO student_profiles
@@ -87,6 +92,7 @@ export function createStudentProfileRepository(
           JSON.stringify(profile.learningPreferences),
         ],
       );
+      /** Linha persistida usada para devolver o perfil atualizado. */
       const row = result.rows[0];
       return row ? mapStudentProfile(row) : null;
     },

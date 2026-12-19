@@ -17,6 +17,7 @@ type CurriculumReviewRouteOptions = {
 
 /** Converte parâmetros de rota em IDs positivos válidos. */
 function parsePositiveId(value: string): number | undefined {
+  /** Valor numérico convertido a partir do parâmetro recebido. */
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : undefined;
 }
@@ -25,6 +26,7 @@ function parsePositiveId(value: string): number | undefined {
 const curriculumReviewRoutes: FastifyPluginAsync<
   CurriculumReviewRouteOptions
 > = async (app, options) => {
+  /** Verificação docente partilhada pelas rotas de revisão. */
   const preHandler = requireTeacher(options.authRepository);
 
   app.get(
@@ -40,6 +42,7 @@ const curriculumReviewRoutes: FastifyPluginAsync<
     "/api/teacher/review/:contentId",
     { preHandler },
     async (request, reply) => {
+      /** Identificador do conteúdo validado a partir dos parâmetros da rota. */
       const contentId = parsePositiveId(request.params.contentId);
       if (contentId === undefined) {
         return reply.code(400).send({
@@ -62,6 +65,7 @@ const curriculumReviewRoutes: FastifyPluginAsync<
         });
       }
 
+      /** Indica se o conteúdo continuava disponível para edição. */
       const updated = await options.repository.updateContent(
         contentId,
         content,
@@ -86,7 +90,9 @@ const curriculumReviewRoutes: FastifyPluginAsync<
     "/api/teacher/review/:contentId/exercises/:exerciseId",
     { preHandler },
     async (request, reply) => {
+      /** Identificador do conteúdo validado a partir dos parâmetros da rota. */
       const contentId = parsePositiveId(request.params.contentId);
+      /** Identificador do exercício validado a partir dos parâmetros da rota. */
       const exerciseId = parsePositiveId(request.params.exerciseId);
       if (contentId === undefined || exerciseId === undefined) {
         return reply.code(400).send({
@@ -112,6 +118,7 @@ const curriculumReviewRoutes: FastifyPluginAsync<
         });
       }
 
+      /** Indica se o exercício continuava disponível para edição. */
       const updated = await options.repository.updateExercise(
         contentId,
         exerciseId,
@@ -137,7 +144,9 @@ const curriculumReviewRoutes: FastifyPluginAsync<
     "/api/teacher/review/:contentId/questions/:questionId",
     { preHandler },
     async (request, reply) => {
+      /** Identificador do conteúdo validado a partir dos parâmetros da rota. */
       const contentId = parsePositiveId(request.params.contentId);
+      /** Identificador da pergunta validado a partir dos parâmetros da rota. */
       const questionId = parsePositiveId(request.params.questionId);
       if (contentId === undefined || questionId === undefined) {
         return reply.code(400).send({
@@ -163,6 +172,7 @@ const curriculumReviewRoutes: FastifyPluginAsync<
         });
       }
 
+      /** Indica se a pergunta continuava disponível para edição. */
       const updated = await options.repository.updateQuestion(
         contentId,
         questionId,
@@ -187,6 +197,7 @@ const curriculumReviewRoutes: FastifyPluginAsync<
     "/api/teacher/review/decisions",
     { preHandler },
     async (request, reply) => {
+      /** Conteúdos selecionados e decisão de revisão recebidos no pedido. */
       const { contentIds, decision } = request.body ?? {};
       if (
         !Array.isArray(contentIds) ||

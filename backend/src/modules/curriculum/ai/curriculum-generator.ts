@@ -25,6 +25,7 @@ function createCurriculumRequest(
   temperature: number;
   maxTokens: number;
 } {
+  /** Texto das páginas com marcadores que distinguem cada origem. */
   const pagesText = batch.pages
     .map(
       (page) =>
@@ -141,6 +142,7 @@ function mergeBatch(
     );
   }
 
+  /** Temas recebidos para acrescentar ou combinar com o rascunho existente. */
   for (const incomingTopic of incoming.topics) {
     let targetTopic = target.topics.find(
       (topic) => normalizeName(topic.name) === normalizeName(incomingTopic.name),
@@ -161,6 +163,7 @@ function mergeTopic(
   target: CurriculumTopicDraft,
   incoming: CurriculumTopicDraft,
 ): void {
+  /** Subtemas recebidos para acrescentar ou combinar no tema atual. */
   for (const incomingSubtopic of incoming.subtopics) {
     let targetSubtopic = target.subtopics.find(
       (subtopic) =>
@@ -171,12 +174,15 @@ function mergeTopic(
       continue;
     }
 
+    /** Chaves normalizadas para evitar repetir objetivos curriculares. */
     const objectiveKeys = new Set(
       targetSubtopic.objectives.map((objective) =>
         normalizeName(`${objective.code ?? ""}|${objective.description}`),
       ),
     );
+    /** Objetivos novos do subtema recebido. */
     for (const objective of incomingSubtopic.objectives) {
+      /** Chave normalizada usada para comparar objetivos equivalentes. */
       const key = normalizeName(`${objective.code ?? ""}|${objective.description}`);
       if (!objectiveKeys.has(key)) {
         targetSubtopic.objectives.push(objective);
@@ -184,9 +190,11 @@ function mergeTopic(
       }
     }
 
+    /** Títulos existentes usados para evitar conteúdos duplicados. */
     const contentTitles = new Set(
       targetSubtopic.contents.map((content) => normalizeName(content.title)),
     );
+    /** Conteúdos do subtema recebido que ainda não existem no rascunho. */
     for (const content of incomingSubtopic.contents) {
       if (!contentTitles.has(normalizeName(content.title))) {
         targetSubtopic.contents.push(content);
@@ -208,15 +216,20 @@ export async function generateCurriculumDraft(
   providers: JsonGenerationProvider[],
   options: { referenceOnly?: boolean } = {},
 ): Promise<CurriculumGeneration> {
+  /** Lotes de páginas preparados para respeitar os limites de entrada do modelo. */
   const batches = createCurriculumPageBatches(pages);
   let draft: CurriculumDraft | undefined;
+  /** Fornecedores e modelos usados durante o processamento dos lotes. */
   const modelsUsed = new Set<string>();
 
+  /** Processa cada lote e agrega o respetivo rascunho validado. */
   for (const batch of batches) {
+    /** Páginas permitidas para validar as referências dos objetivos. */
     const allowedPageNumbers = new Set(
       batch.pages.map((page) => page.pageNumber),
     );
     let parsed: CurriculumBatchDraft | undefined;
+    /** Resposta obtida do fornecedor de IA, incluindo o modelo usado. */
     const generated: GeneratedBatch = await generateJsonWithFallback(
       providers,
       createCurriculumRequest(batch, options.referenceOnly === true),

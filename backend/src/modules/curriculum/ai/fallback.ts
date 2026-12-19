@@ -22,8 +22,10 @@ export async function generateJsonWithFallback(
     );
   }
 
+  /** Tenta cada fornecedor configurado enquanto a falha permitir recuperação. */
   for (const [index, provider] of providers.entries()) {
     try {
+      /** Resposta gerada pelo fornecedor atual. */
       const response = await provider.generateJson(request);
       if (response.text.trim()) {
         if (validateResponse) {
@@ -46,6 +48,7 @@ export async function generateJsonWithFallback(
         { retryable: true },
       );
     } catch (error) {
+      /** Próximo fornecedor elegível para fallback, se estiver configurado. */
       const nextProvider = providers[index + 1];
       if (
         !(error instanceof AIProviderError) ||

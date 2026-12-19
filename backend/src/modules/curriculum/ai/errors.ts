@@ -30,7 +30,9 @@ export class AIProviderError extends Error {
   }
 }
 
+/** Códigos HTTP que indicam uma falha temporária do fornecedor. */
 const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
+/** Códigos de erro conhecidos como transitórios nos SDKs suportados. */
 const RETRYABLE_ERROR_CODES = new Set([
   "DEADLINE_EXCEEDED",
   "INTERNAL",
@@ -49,9 +51,13 @@ function errorField(error: unknown, key: string): unknown {
 
 /** Reconhece falhas transitórias de quota, disponibilidade e rede. */
 export function isRetryableProviderError(error: unknown): boolean {
+  /** Causa original associada ao erro, quando disponibilizada pelo SDK. */
   const cause = errorField(error, "cause");
+  /** Resposta HTTP anexada ao erro principal. */
   const response = errorField(error, "response");
+  /** Resposta HTTP anexada à causa original. */
   const causeResponse = errorField(cause, "response");
+  /** Códigos de estado recolhidos das formas comuns de erro dos SDKs. */
   const statuses = [
     errorField(error, "status"),
     errorField(cause, "status"),
@@ -59,7 +65,9 @@ export function isRetryableProviderError(error: unknown): boolean {
     errorField(causeResponse, "status"),
   ];
 
+  /** Verifica cada estado HTTP conhecido para identificar falhas transitórias. */
   for (const status of statuses) {
+    /** Estado normalizado para um número inteiro, quando possível. */
     const numericStatus =
       typeof status === "number"
         ? status
@@ -74,6 +82,7 @@ export function isRetryableProviderError(error: unknown): boolean {
     }
   }
 
+  /** Códigos de erro recolhidos das formas comuns de erro dos SDKs. */
   const codes = [
     errorField(error, "code"),
     errorField(cause, "code"),
@@ -83,8 +92,11 @@ export function isRetryableProviderError(error: unknown): boolean {
     return true;
   }
 
+  /** Mensagem do erro principal usada como último indício de transitoriedade. */
   const errorMessage = errorField(error, "message");
+  /** Mensagem da causa original, quando existe. */
   const causeMessage = errorField(cause, "message");
+  /** Mensagens combinadas e normalizadas para a procura de padrões conhecidos. */
   const message = `${String(errorMessage ?? "")} ${String(causeMessage ?? "")}`.toLowerCase();
   return /rate limit|resource_exhausted|temporarily unavailable|high demand|tokens? per minute|context length/.test(
     message,

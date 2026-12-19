@@ -18,6 +18,7 @@ function requiredEnvironmentValue(
   environment: NodeJS.ProcessEnv,
   name: string,
 ): string {
+  /** Valor obrigatório depois de remover espaços exteriores. */
   const value = environment[name]?.trim();
   if (!value) {
     throw new AIConfigurationError(`${name} tem de estar configurada.`);
@@ -30,6 +31,7 @@ function requiredEnvironmentValue(
 export function readCurriculumAIConfig(
   environment: NodeJS.ProcessEnv = process.env,
 ): CurriculumAIConfig {
+  /** Modelos Groq alternativos, normalizados e sem espaços vazios. */
   const groqFallbackModels = (
     environment.GROQ_FALLBACK_MODELS?.trim() || "openai/gpt-oss-120b"
   )

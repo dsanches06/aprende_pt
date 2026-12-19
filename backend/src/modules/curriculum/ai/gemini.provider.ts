@@ -34,21 +34,28 @@ export type GeminiProviderOptions = {
 
 /** Indica se o modelo Gemini suporta o parâmetro temperature. */
 function supportsTemperature(model: string): boolean {
+  /** Versão principal e secundária extraídas do nome do modelo. */
   const version = /^gemini-(\d+)(?:\.(\d+))?/.exec(model);
   if (!version) {
     return true;
   }
 
+  /** Versão principal do modelo Gemini identificado. */
   const major = Number(version[1]);
+  /** Versão secundária do modelo, considerada zero quando omitida. */
   const minor = Number(version[2] ?? 0);
   return major < 3 || (major === 3 && minor < 6);
 }
 
 /** Cliente Gemini com fallback entre modelos antes de passar ao próximo fornecedor. */
 export class GeminiProvider implements JsonGenerationProvider {
+  /** Nome público do fornecedor para registo e mensagens de erro. */
   readonly name = "Gemini";
+  /** Modelo principal configurado para este fornecedor. */
   readonly model: string;
+  /** Modelos ordenados para fallback dentro do próprio fornecedor. */
   private readonly models: string[];
+  /** Cliente usado para enviar pedidos ao serviço Gemini. */
   private readonly client: GeminiClient;
 
   /** Cria o fornecedor Gemini e valida a chave antes de qualquer pedido. */
@@ -64,10 +71,12 @@ export class GeminiProvider implements JsonGenerationProvider {
     if (options.client) {
       this.client = options.client;
     } else {
+      /** Cliente oficial criado quando não é injetado um substituto. */
       const sdkClient = new GoogleGenAI({ apiKey: options.apiKey });
       this.client = {
         models: {
           async generateContent(request) {
+            /** Resposta produzida pelo cliente oficial Gemini. */
             const response = await sdkClient.models.generateContent(request);
             return { text: response.text };
           },
@@ -80,8 +89,10 @@ export class GeminiProvider implements JsonGenerationProvider {
   async generateJson(
     request: JsonGenerationRequest,
   ): Promise<JsonGenerationResponse> {
+    /** Tenta os modelos configurados pela ordem de prioridade definida. */
     for (const [index, model] of this.models.entries()) {
       try {
+        /** Opções específicas do pedido Gemini em formato JSON. */
         const config: GeminiGenerateContentRequest["config"] = {
           responseMimeType: "application/json",
           maxOutputTokens: request.maxTokens,
@@ -89,11 +100,13 @@ export class GeminiProvider implements JsonGenerationProvider {
             ? { temperature: request.temperature }
             : {}),
         };
+        /** Resposta bruta recebida do cliente Gemini. */
         const response = await this.client.models.generateContent({
           model,
           contents: `${request.systemPrompt}\n\n${request.userPrompt}`,
           config,
         });
+        /** Texto JSON devolvido pelo modelo, ou string vazia sem conteúdo. */
         const text = response.text ?? "";
 
         if (!text.trim()) {
@@ -109,7 +122,9 @@ export class GeminiProvider implements JsonGenerationProvider {
         }
         return { text, model };
       } catch (error) {
+        /** Modelo seguinte disponível para fallback interno. */
         const nextModel = this.models[index + 1];
+        /** Indica se o erro atual permite tentar outro modelo. */
         const retryable =
           error instanceof AIProviderError
             ? error.retryable

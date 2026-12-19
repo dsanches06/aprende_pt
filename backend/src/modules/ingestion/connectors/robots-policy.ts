@@ -26,12 +26,15 @@ export async function createRobotsAwareSourceClient(
   sourceUrl: string,
   fetchResource: typeof fetch = fetch,
 ): Promise<RobotsAwareSourceClient> {
+  /** Origem usada para limitar todos os pedidos ao mesmo domínio HTTPS. */
   const source = new URL(sourceUrl);
   if (source.protocol !== "https:") {
     throw new Error("Os conectores só podem consultar fontes HTTPS.");
   }
 
+  /** URL da política robots aplicável à origem da fonte. */
   const robotsUrl = new URL("/robots.txt", source.origin);
+  /** Resposta HTTP das regras que autorizam os pedidos do conector. */
   const robotsResponse = await fetchResource(robotsUrl, {
     headers: { "User-Agent": USER_AGENT },
     redirect: "error",
@@ -44,10 +47,12 @@ export async function createRobotsAwareSourceClient(
     );
   }
 
+  /** Regras interpretadas para o agente identificado pelo conector. */
   const rules = robotsParser(
     robotsUrl.href,
     await readLimitedResponseText(robotsResponse),
   );
+  /** Intervalo mínimo entre pedidos, em segundos, definido pela fonte. */
   const crawlDelaySeconds = rules.getCrawlDelay(USER_AGENT) ?? 0;
   if (!Number.isFinite(crawlDelaySeconds) || crawlDelaySeconds < 0) {
     throw new Error("robots.txt contém um Crawl-delay inválido.");
@@ -60,6 +65,7 @@ export async function createRobotsAwareSourceClient(
 
   /** Obtém um recurso HTTPS permitido e valida a resposta antes de a devolver. */
   async function fetchAllowedResponse(url: string): Promise<Response> {
+    /** URL a validar antes de consultar as regras robots. */
     const target = new URL(url);
     if (target.protocol !== "https:" || target.origin !== source.origin) {
       throw new Error("O recurso pertence a uma origem não autorizada.");
@@ -68,6 +74,7 @@ export async function createRobotsAwareSourceClient(
       throw new Error(`robots.txt não permite consultar ${target.pathname}.`);
     }
 
+    /** Tempo restante para respeitar o intervalo de rastreio da fonte. */
     const waitMilliseconds =
       crawlDelaySeconds * 1000 -
       (lastRequestAt === undefined ? 0 : Date.now() - lastRequestAt);
@@ -75,6 +82,7 @@ export async function createRobotsAwareSourceClient(
       await wait(waitMilliseconds);
     }
 
+    /** Resposta HTTP obtida após validar origem, robots e intervalo. */
     const response = await fetchResource(target.href, {
       headers: { "User-Agent": USER_AGENT },
       redirect: "error",
@@ -84,6 +92,7 @@ export async function createRobotsAwareSourceClient(
     if (!response.ok) {
       throw new Error(`O recurso respondeu com HTTP ${response.status}.`);
     }
+    /** URL final usada para confirmar que não houve desvio de origem. */
     const finalUrl = new URL(response.url || target.href);
     if (finalUrl.origin !== source.origin) {
       throw new Error("O recurso redirecionou para um domínio não autorizado.");
@@ -96,7 +105,9 @@ export async function createRobotsAwareSourceClient(
   return {
     /** Obtém HTML permitido e limita a quantidade de texto lida. */
     async fetchHtml(url) {
+      /** Resposta validada antes de verificar o tipo de conteúdo. */
       const response = await fetchAllowedResponse(url);
+      /** Tipo MIME normalizado para confirmar que a resposta é HTML. */
       const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
       if (!contentType.includes("text/html")) {
         throw new Error("A resposta da fonte não é uma página HTML.");
@@ -107,12 +118,15 @@ export async function createRobotsAwareSourceClient(
 
     /** Obtém um PDF permitido, valida o formato e limita o tamanho transferido. */
     async fetchPdf(url) {
+      /** Resposta validada antes de ler o corpo do PDF. */
       const response = await fetchAllowedResponse(url);
+      /** Tamanho declarado pelo servidor, quando fornecido. */
       const contentLength = Number(response.headers.get("content-length") ?? 0);
       if (contentLength > MAX_PDF_BYTES) {
         throw new Error("O PDF excede o limite de tamanho permitido.");
       }
 
+      /** Bytes transferidos dentro do limite permitido. */
       const bytes = await readLimitedPdfBytes(response);
       if (!hasPdfSignature(bytes)) {
         throw new Error("A resposta do recurso não contém um PDF válido.");
@@ -128,6 +142,7 @@ export async function fetchRobotsAllowedHtmlPage(
   pageUrl: string,
   fetchResource: typeof fetch = fetch,
 ): Promise<string> {
+  /** Cliente que aplica a política robots à página indicada. */
   const sourceClient = await createRobotsAwareSourceClient(
     pageUrl,
     fetchResource,
@@ -137,11 +152,13 @@ export async function fetchRobotsAllowedHtmlPage(
 
 /** Lê texto HTTP até ao limite de tamanho definido para a ingestão. */
 async function readLimitedResponseText(response: Response): Promise<string> {
+  /** Tamanho declarado pelo servidor antes de carregar a resposta. */
   const declaredLength = Number(response.headers.get("content-length") ?? 0);
   if (declaredLength > MAX_TEXT_RESPONSE_BYTES) {
     throw new Error("A resposta excede o limite de tamanho permitido.");
   }
 
+  /** Conteúdo textual carregado para confirmar também o limite real. */
   const text = await response.text();
   if (Buffer.byteLength(text, "utf8") > MAX_TEXT_RESPONSE_BYTES) {
     throw new Error("A resposta excede o limite de tamanho permitido.");
@@ -152,16 +169,19 @@ async function readLimitedResponseText(response: Response): Promise<string> {
 
 /** Lê o corpo do PDF em blocos e interrompe a transferência ao exceder o limite. */
 async function readLimitedPdfBytes(response: Response): Promise<Uint8Array> {
+  /** Leitor em blocos do corpo HTTP para limitar a transferência em curso. */
   const reader = response.body?.getReader();
   if (!reader) {
     throw new Error("A resposta do PDF não contém um corpo transferível.");
   }
 
+  /** Blocos aceites até ao limite de tamanho do PDF. */
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
 
   try {
     while (true) {
+      /** Próximo bloco recebido do corpo HTTP. */
       const { done, value } = await reader.read();
       if (done) {
         break;
@@ -181,8 +201,10 @@ async function readLimitedPdfBytes(response: Response): Promise<Uint8Array> {
     reader.releaseLock();
   }
 
+  /** Buffer contíguo montado a partir dos blocos transferidos. */
   const bytes = new Uint8Array(totalBytes);
   let offset = 0;
+  /** Copia cada bloco para a respetiva posição do buffer final. */
   for (const chunk of chunks) {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;

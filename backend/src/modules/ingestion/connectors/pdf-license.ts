@@ -14,6 +14,7 @@ export function isOpenLicenseUrl(licenseUrl: string | undefined): boolean {
   }
 
   try {
+    /** URL analisado para verificar protocolo, domínio e caminho da licença. */
     const url = new URL(licenseUrl);
     return (
       url.protocol === "https:" &&

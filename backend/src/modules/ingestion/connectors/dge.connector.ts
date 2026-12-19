@@ -26,6 +26,7 @@ export function discoverDgeSource(
 export async function discoverDgePdfLinks(
   fetchPage: typeof fetch = fetch,
 ): Promise<DiscoveredDocument[]> {
+  /** Resultado do conector usado para obter apenas as referências. */
   const source = await discoverDgeSource(fetchPage);
   return source.references;
 }
