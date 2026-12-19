@@ -1,0 +1,219 @@
+import type {
+  CurriculumBatchDraft,
+  CurriculumDraft,
+  CurriculumTopicDraft,
+} from "../curriculum-draft.js";
+import { parseCurriculumBatch } from "../curriculum-draft.js";
+import type { JsonGenerationProvider } from "./ai-provider.js";
+import { generateJsonWithFallback } from "./fallback.js";
+import type { GeneratedBatch } from "./fallback.js";
+import type { CurriculumPageBatch, CurriculumTextPage } from "./page-batches.js";
+import { createCurriculumPageBatches } from "./page-batches.js";
+
+/** Limita uma chave de tema ou subtema para agrupar variações superficiais. */
+function normalizeName(value: string): string {
+  return value.normalize("NFC").trim().toLocaleLowerCase("pt-PT");
+}
+
+/** Prompt que pede conteúdo original e devolve JSON limitado ao contrato esperado. */
+function createCurriculumRequest(
+  batch: CurriculumPageBatch,
+): {
+  systemPrompt: string;
+  userPrompt: string;
+  temperature: number;
+  maxTokens: number;
+} {
+  const pagesText = batch.pages
+    .map(
+      (page) =>
+        `[[PÁGINA ${page.pageNumber}]]\n${page.extractedText}`,
+    )
+    .join("\n\n");
+
+  return {
+    systemPrompt: [
+      "És um assistente pedagógico para o currículo escolar português.",
+      "Usa o texto fornecido apenas para identificar ano escolar, disciplina, temas, subtemas e objetivos curriculares.",
+      "Escreve explicações, exemplos e exercícios originais; não copies frases longas, exercícios ou soluções do documento.",
+      "Cada objetivo deve indicar o número da página de origem, usando apenas os marcadores de página fornecidos.",
+      "Gera exatamente um conteúdo e um exercício por subtema, com três perguntas por exercício.",
+      "learningObjectives deve conter as descrições exatas dos objetivos apresentados no array objectives do mesmo subtema.",
+      "Devolve exclusivamente um objeto JSON válido, sem Markdown nem texto fora do JSON.",
+      "Usa este formato:",
+      JSON.stringify({
+        schoolYear: { name: "7.º ano", level: "Ensino básico" },
+        subject: "Matemática",
+        topics: [
+          {
+            name: "Tema",
+            description: "Descrição breve",
+            displayOrder: 0,
+            subtopics: [
+              {
+                name: "Subtema",
+                description: "Descrição breve",
+                displayOrder: 0,
+                objectives: [
+                  {
+                    code: null,
+                    description: "Objetivo curricular",
+                    pageNumber: 1,
+                    displayOrder: 0,
+                  },
+                ],
+                contents: [
+                  {
+                    title: "Título original",
+                    explanation: "Explicação original",
+                    examples: ["Exemplo original"],
+                    learningObjectives: ["Objetivo curricular"],
+                    difficulty: "easy",
+                    exercises: [
+                      {
+                        title: "Exercício original",
+                        instructions: "Instruções",
+                        difficulty: "easy",
+                        questions: [
+                          {
+                            prompt: "Pergunta original",
+                            type: "multiple_choice",
+                            options: ["A", "B"],
+                            correctAnswer: "A",
+                            explanationAnswer: "Justificação",
+                            score: 1,
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+      "Cada pergunta deve usar type multiple_choice, free_response ou true_false.",
+      "Para multiple_choice, correctAnswer deve coincidir exatamente com uma opção; para true_false usa booleano; para free_response usa texto.",
+      "Usa difficulty easy, medium ou hard; code pode ser null quando o documento não fornecer código.",
+      "Usa índices displayOrder inteiros a partir de zero.",
+    ].join("\n"),
+    userPrompt: `Analisa este lote de páginas e devolve a estrutura curricular e os rascunhos solicitados:\n\n${pagesText}`,
+    temperature: 0.2,
+    maxTokens: 8192,
+  };
+}
+
+/** Junta rascunhos de lotes do mesmo ano e disciplina sem duplicar nomes. */
+function mergeBatch(
+  target: CurriculumDraft | undefined,
+  incoming: CurriculumBatchDraft,
+): CurriculumDraft {
+  if (!target) {
+    return structuredClone(incoming);
+  }
+
+  if (
+    normalizeName(target.schoolYear.name) !==
+      normalizeName(incoming.schoolYear.name) ||
+    normalizeName(target.schoolYear.level) !==
+      normalizeName(incoming.schoolYear.level) ||
+    normalizeName(target.subject) !== normalizeName(incoming.subject)
+  ) {
+    throw new Error(
+      "O documento contém mais de um ano escolar ou disciplina; divide-o antes de gerar os rascunhos.",
+    );
+  }
+
+  for (const incomingTopic of incoming.topics) {
+    let targetTopic = target.topics.find(
+      (topic) => normalizeName(topic.name) === normalizeName(incomingTopic.name),
+    );
+    if (!targetTopic) {
+      target.topics.push(structuredClone(incomingTopic));
+      continue;
+    }
+
+    mergeTopic(targetTopic, incomingTopic);
+  }
+
+  return target;
+}
+
+/** Agrega os subtemas de um tema já identificado. */
+function mergeTopic(
+  target: CurriculumTopicDraft,
+  incoming: CurriculumTopicDraft,
+): void {
+  for (const incomingSubtopic of incoming.subtopics) {
+    let targetSubtopic = target.subtopics.find(
+      (subtopic) =>
+        normalizeName(subtopic.name) === normalizeName(incomingSubtopic.name),
+    );
+    if (!targetSubtopic) {
+      target.subtopics.push(structuredClone(incomingSubtopic));
+      continue;
+    }
+
+    const objectiveKeys = new Set(
+      targetSubtopic.objectives.map((objective) =>
+        normalizeName(`${objective.code ?? ""}|${objective.description}`),
+      ),
+    );
+    for (const objective of incomingSubtopic.objectives) {
+      const key = normalizeName(`${objective.code ?? ""}|${objective.description}`);
+      if (!objectiveKeys.has(key)) {
+        targetSubtopic.objectives.push(objective);
+        objectiveKeys.add(key);
+      }
+    }
+
+    const contentTitles = new Set(
+      targetSubtopic.contents.map((content) => normalizeName(content.title)),
+    );
+    for (const content of incomingSubtopic.contents) {
+      if (!contentTitles.has(normalizeName(content.title))) {
+        targetSubtopic.contents.push(content);
+        contentTitles.add(normalizeName(content.title));
+      }
+    }
+  }
+}
+
+/** Resposta de geração com fornecedores e modelos efetivamente utilizados. */
+export type CurriculumGeneration = {
+  draft: CurriculumDraft;
+  modelsUsed: string[];
+};
+
+/** Gera e valida rascunhos curriculares em lotes a partir das páginas extraídas. */
+export async function generateCurriculumDraft(
+  pages: CurriculumTextPage[],
+  providers: JsonGenerationProvider[],
+): Promise<CurriculumGeneration> {
+  const batches = createCurriculumPageBatches(pages);
+  let draft: CurriculumDraft | undefined;
+  const modelsUsed = new Set<string>();
+
+  for (const batch of batches) {
+    const allowedPageNumbers = new Set(
+      batch.pages.map((page) => page.pageNumber),
+    );
+    const generated: GeneratedBatch = await generateJsonWithFallback(
+      providers,
+      createCurriculumRequest(batch),
+    );
+    const parsed = parseCurriculumBatch(
+      generated.text,
+      allowedPageNumbers,
+    );
+    draft = mergeBatch(draft, parsed);
+    modelsUsed.add(`${generated.provider}:${generated.model}`);
+  }
+
+  if (!draft) {
+    throw new Error("Não foram gerados rascunhos curriculares.");
+  }
+
+  return { draft, modelsUsed: [...modelsUsed] };
+}

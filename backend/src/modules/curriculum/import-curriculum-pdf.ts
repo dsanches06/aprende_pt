@@ -1,0 +1,56 @@
+import { createDatabasePool } from "../../database/pool.js";
+import {
+  importCurriculumPdf,
+} from "./curriculum-pdf-importer.js";
+
+/** Importa um PDF local com a respetiva fonte e licença aberta verificada. */
+async function main(): Promise<void> {
+  const [
+    sourceIdArgument,
+    pdfPath,
+    title,
+    documentUrl,
+    licenseUrl,
+  ] = process.argv.slice(2);
+  const sourceId = Number(sourceIdArgument);
+
+  if (
+    !sourceIdArgument ||
+    !pdfPath ||
+    !title ||
+    !documentUrl ||
+    !licenseUrl ||
+    !Number.isInteger(sourceId) ||
+    sourceId < 1
+  ) {
+    throw new Error(
+      'Uso: npm run import:curriculum-pdf -- <source-id> "<pdf-path>" "<title>" <https-document-url> <creative-commons-license-url>.',
+    );
+  }
+
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error("DATABASE_URL tem de estar definida para importar o PDF.");
+  }
+
+  const pool = createDatabasePool(databaseUrl);
+  try {
+    await pool.query("SELECT 1");
+    const result = await importCurriculumPdf(pool, {
+      sourceId,
+      pdfPath,
+      title,
+      documentUrl,
+      licenseUrl,
+    });
+    console.log(JSON.stringify(result, null, 2));
+  } finally {
+    await pool.end();
+  }
+}
+
+// Converte falhas da execução manual num código de saída não nulo.
+main().catch((error: unknown) => {
+  console.error("Falha na importação do PDF curricular:", error);
+  process.exitCode = 1;
+});

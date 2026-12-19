@@ -10,10 +10,14 @@
     "discover:dge": "node --env-file-if-exists=.env --import tsx src/modules/ingestion/discover-dge.ts",
     "discover:eduqa": "node --env-file-if-exists=.env --import tsx src/modules/ingestion/discover-eduqa.ts",
     "discover:estudo-autonomo": "node --env-file-if-exists=.env --import tsx src/modules/ingestion/discover-estudo-autonomo.ts",
-    "test": "tsx --test tests/app.test.ts tests/ingestion/dge.connector.test.ts tests/ingestion/eduqa.connector.test.ts tests/ingestion/estudo-autonomo.connector.test.ts tests/ingestion/pdf-processing.test.ts"
+    "import:curriculum-pdf": "node --env-file-if-exists=.env --import tsx src/modules/curriculum/import-curriculum-pdf.ts",
+    "generate:curriculum": "node --env-file-if-exists=.env --import tsx src/modules/curriculum/generate-curriculum.ts",
+    "test": "tsx --test tests/app.test.ts tests/ingestion/dge.connector.test.ts tests/ingestion/eduqa.connector.test.ts tests/ingestion/estudo-autonomo.connector.test.ts tests/ingestion/pdf-processing.test.ts tests/curriculum/ai-fallback.test.ts tests/curriculum/curriculum-draft.test.ts tests/curriculum/curriculum-generation.repository.test.ts tests/curriculum/curriculum-pdf-importer.test.ts tests/curriculum/page-batches.test.ts tests/curriculum/providers.test.ts"
   },
   "dependencies": {
+    "@google/genai": "^3.12.0",
     "fastify": "^5.0.0",
+    "groq-sdk": "^1.6.0",
     "htmlparser2": "^12.0.0",
     "pdfjs-dist": "5.4.624",
     "pg": "^8.23.1",

@@ -11,17 +11,22 @@ ESTADO ATUAL
 - A ANQEP foi extinta com efeitos a 1 de julho de 2026; as suas atribuições foram distribuídas por EduQA, DGERT e IEFP. Não adicionar a ANQEP como fonte ativa.
 - O robots.txt do OpenStax restringe /books/ ao GPTBot; não tentar consultar esses livros. A página inicial não comprova licença específica de cada livro nem adequação ao currículo português.
 - Não foi possível confirmar regras para Khan Academy (robots.txt devolveu uma página de erro), Rede de Bibliotecas Escolares (HTTP 404) ou Diário da República (robots.txt redirecionou para uma página de erro). Não consultar conteúdo desses hosts até confirmar as regras.
+- O fluxo de geração curricular em lote está implementado: Gemini principal, segundo modelo Gemini e, em falhas transitórias, Groq 20b seguido de Groq 120b. Produz objetivos, conteúdos e exercícios originais em rascunho; não publica automaticamente.
+- O comando exige um documento já processado, associado a uma licença CC BY, CC BY-SA ou CC0 explícita. Os textos enviados aos fornecedores de IA são limitados a lotes e a 20 chamadas por documento.
+- As chaves GEMINI_API_KEY e GROQ_API_KEY ainda não estão configuradas no ambiente local; não as partilhar no chat nem as guardar no Git.
 
 PRÓXIMAS ETAPAS
-1. Reavaliar o acesso aos robots.txt do arquivo S3 da EduQA e do Estudo Autónomo. Não consultar recursos enquanto as regras não puderem ser confirmadas.
-2. Verificar os termos e as licenças de RTP Ensina, NAU, PNL2027, Pordata e Eurostat antes de decidir se algum deles pode fornecer documentos reutilizáveis; páginas públicas, por si só, só permitem guardar referências.
-3. Quando o arquivo EduQA ficar acessível, confirmar no índice como cada PDF declara a licença aberta. O parser só aceita licença explícita ligada ao PDF ou ao respetivo cartão; sem prova, não transfere o ficheiro.
-4. Executar cada conector com PDFs autorizados e confirmar os registos em documents, document_pages e ingestion_jobs, incluindo o estado de processamento.
-5. Verificar a remoção dos PDFs temporários em execuções reais, tanto após sucesso como após erro, e confirmar que os PDFs sem licença nunca são transferidos.
-6. Implementar OCR para PDFs digitalizados, com Português, depois de validar a extração de PDFs com camada de texto.
-7. Definir o processamento seguinte do texto: divisão em chunks/embeddings e, depois, mapeamento validado para conteúdos, tópicos, exercícios e perguntas.
-8. Preparar a execução em produção: configurar DATABASE_URL e restantes variáveis no Vercel e decidir onde correr tarefas longas de ingestão, separadas dos pedidos HTTP da API.
-9. Fazer deploy e validar health, rotas da API, ligação à base de dados e execução controlada dos trabalhos.
+1. Configurar as chaves de Gemini e Groq apenas no backend/.env local ou no gestor de segredos do ambiente de execução.
+2. Obter legalmente um PDF curricular com licença aberta explícita e importá-lo com npm run import:curriculum-pdf -- <source-id> "<pdf-path>" "<title>" <https-document-url> <license-url>; confirmar o ID devolvido.
+3. Executar npm run generate:curriculum -- <document-id> e rever os objetivos, conteúdos e exercícios gerados antes de qualquer publicação.
+4. Criar uma API/interface de revisão para professores aprovarem, editarem ou rejeitarem rascunhos em lote.
+5. Reavaliar o acesso aos robots.txt do arquivo S3 da EduQA e do Estudo Autónomo; não consultar recursos enquanto as regras não puderem ser confirmadas.
+6. Verificar os termos e as licenças de RTP Ensina, NAU, PNL2027, Pordata e Eurostat antes de decidir se algum deles pode fornecer documentos reutilizáveis; páginas públicas, por si só, só permitem guardar referências.
+7. Quando o arquivo EduQA ficar acessível, confirmar no índice como cada PDF declara a licença aberta. O parser só aceita licença explícita ligada ao PDF ou ao respetivo cartão; sem prova, não transfere o ficheiro.
+8. Verificar a remoção dos PDFs temporários em execuções reais, tanto após sucesso como após erro, e confirmar que os PDFs sem licença nunca são transferidos.
+9. Implementar OCR para PDFs digitalizados, com Português, depois de validar a extração de PDFs com camada de texto.
+10. Preparar a execução em produção: configurar DATABASE_URL e restantes variáveis no Vercel e decidir onde correr tarefas longas de ingestão, separadas dos pedidos HTTP da API.
+11. Fazer deploy e validar health, rotas da API, ligação à base de dados e execução controlada dos trabalhos.
 
 NODE.JS E VERCEL
 - A documentação da Vercel consultada em 18/12/2026 indica Node.js 26.x como versão predefinida para projetos novos, e também suporta 24.x e 22.x.

@@ -4,7 +4,7 @@
 
 ## Backend
 
-O backend usa Node.js, TypeScript e Fastify e lê o catálogo de fontes do PostgreSQL. A recolha automática de conteúdos ainda não está ativada.
+O backend usa Node.js, TypeScript e Fastify e lê o catálogo de fontes do PostgreSQL. Os conectores recolhem referências e texto licenciado; a geração de conteúdos curriculares é executada como tarefa manual controlada e cria apenas rascunhos para revisão.
 
 Para executar:
 
@@ -28,5 +28,17 @@ Endpoints iniciais:
 O catálogo está limitado à DGE, à EduQA e ao Estudo Autónomo. Para configurar a base local, cria `learn_plus_pt` ligado à base `postgres` e executa `database/postgresql/schema.sql` e `database/postgresql/seed.sql` ligados a `learn_plus_pt`. `reference_only` indica que se guarda a referência, não uma autorização para copiar o conteúdo.
 
 Os conectores são executados manualmente com `npm run discover:dge`, `npm run discover:eduqa` ou `npm run discover:estudo-autonomo` dentro de `backend`. Registam referências em `documents`; só descarregam PDFs com licença aberta explícita associada ao link (CC BY, CC BY-SA ou CC0). O conteúdo extraído é guardado por página em `document_pages`; o PDF fica num diretório temporário e é removido após a persistência, mesmo em caso de falha. PDFs sem licença reconhecida permanecem apenas como referências. A extração atual requer uma camada de texto; OCR para PDFs digitalizados fica para a fase seguinte. Todos os conectores validam `robots.txt` antes de consultar páginas e PDFs e respeitam as regras e o `Crawl-delay`. O arquivo EduQA redireciona para um índice S3; o conector interrompe a execução se não conseguir confirmar as regras robots desse host.
+
+### Geração de rascunhos curriculares
+
+Define `GEMINI_API_KEY` e `GROQ_API_KEY` no `backend/.env`; os modelos podem ser alterados com `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GROQ_MODEL` e `GROQ_FALLBACK_MODELS` (lista separada por vírgulas). Não coloques nem partilhes as chaves no Git ou no chat. O texto extraído do documento licenciado é enviado ao Gemini e, se necessário, ao Groq. A ordem padrão é Gemini principal, Gemini alternativo, Groq `openai/gpt-oss-20b` e Groq `openai/gpt-oss-120b`. Erros permanentes não acionam fallback.
+
+Se o conector não conseguir aceder à fonte, um professor pode obter legalmente o PDF e importá-lo sem o editar nem decompor manualmente:
+
+```bash
+npm run import:curriculum-pdf -- <source-id> "<pdf-path>" "<title>" <https-document-url> <creative-commons-license-url>
+```
+
+O importador valida a licença suportada, extrai o PDF local e guarda texto por página; não elimina o ficheiro original e não o envia a um modelo nesta etapa. Depois executa `npm run generate:curriculum -- <document-id>`. O Gemini é o fornecedor principal, seguido por um segundo modelo Gemini e pelo Groq apenas em falhas transitórias. O modelo recebe o texto extraído em lotes para criar anos, disciplinas, temas, subtemas, objetivos, explicações e exercícios originais. Tudo fica em estado de rascunho e o trabalho fica em `review_required`; nada é publicado automaticamente. A geração limita o tamanho e número de lotes e recusa documentos já associados a conteúdos, para evitar duplicados.
 
 Para validar o backend, executa `npm test` e `npm run build` dentro da pasta `backend`.
