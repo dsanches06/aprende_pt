@@ -689,22 +689,33 @@ function TeacherDashboardPage() {
   const { session, isRestoringSession } = useAuth()
   const token = session?.token
   const isTeacher = session?.user.userType === 'teacher'
-  const [queue, setQueue] = useState<CurriculumReviewPage | null>(null)
+  const [queueState, setQueueState] = useState<{
+    token: string
+    page: CurriculumReviewPage
+  } | null>(null)
   const [selectedQuestionId, setSelectedQuestionId] = useState<number | null>(
     null,
   )
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedTopic, setSelectedTopic] = useState('all')
   const [questionPage, setQuestionPage] = useState(1)
-  const [isLoading, setIsLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadErrorState, setLoadErrorState] = useState<{
+    token: string
+    message: string
+  } | null>(null)
+  const queue =
+    queueState && queueState.token === token ? queueState.page : null
+  const loadError =
+    loadErrorState && loadErrorState.token === token
+      ? loadErrorState.message
+      : null
+  const isLoading =
+    isRestoringSession || Boolean(token && isTeacher && !queue && !loadError)
 
   useEffect(() => {
     if (isRestoringSession || !token || !isTeacher) return
 
     const controller = new AbortController()
-    setIsLoading(true)
-    setLoadError(null)
 
     curriculumReviewService
       .listQueue(token, {
@@ -714,19 +725,18 @@ function TeacherDashboardPage() {
         signal: controller.signal,
       })
       .then((result) => {
-        setQueue(result)
+        setQueueState({ token, page: result })
         setSelectedQuestionId(result.items[0]?.id ?? null)
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
-        setLoadError(
-          error instanceof Error
-            ? error.message
-            : 'Não foi possível carregar a fila de perguntas.',
-        )
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false)
+        setLoadErrorState({
+          token,
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Não foi possível carregar a fila de perguntas.',
+        })
       })
 
     return () => controller.abort()
@@ -749,9 +759,6 @@ function TeacherDashboardPage() {
       )
       return matchesTopic && searchableText.includes(normalizedSearchTerm)
     })
-  useEffect(() => {
-    setQuestionPage(1)
-  }, [searchTerm, selectedTopic])
 
   const pageCount = Math.max(
     1,
@@ -839,9 +846,10 @@ function TeacherDashboardPage() {
     observations: string,
     reviewedAt: string,
   ) {
-    setQueue((current) => {
-      if (!current) return current
-      const currentQuestion = current.items.find(
+    setQueueState((current) => {
+      if (!current || current.token !== token) return current
+      const currentPage = current.page
+      const currentQuestion = currentPage.items.find(
         (question) => question.id === questionId,
       )
       if (!currentQuestion) return current
@@ -852,7 +860,7 @@ function TeacherDashboardPage() {
           : currentQuestion.reviewStatus
       const nextCountKey =
         status === 'adjustments_required' ? 'adjustmentsRequired' : status
-      const updatedStats = { ...current.stats }
+      const updatedStats = { ...currentPage.stats }
 
       if (currentQuestion.reviewStatus !== status) {
         updatedStats[previousCountKey] = Math.max(
@@ -865,17 +873,20 @@ function TeacherDashboardPage() {
 
       return {
         ...current,
-        items: current.items.map((question) =>
-          question.id === questionId
-            ? {
-                ...question,
-                reviewStatus: status,
-                reviewObservations: observations || null,
-                reviewedAt,
-              }
-            : question,
-        ),
-        stats: updatedStats,
+        page: {
+          ...currentPage,
+          items: currentPage.items.map((question) =>
+            question.id === questionId
+              ? {
+                  ...question,
+                  reviewStatus: status,
+                  reviewObservations: observations || null,
+                  reviewedAt,
+                }
+              : question,
+          ),
+          stats: updatedStats,
+        },
       }
     })
   }
@@ -940,7 +951,10 @@ function TeacherDashboardPage() {
               <input
                 aria-label="Pesquisar por tema, tópico ou número"
                 className="h-9 w-full rounded-lg border border-blue-200 bg-white py-2 pl-8 pr-2 text-[10px] text-blue-950 outline-none placeholder:text-blue-900/65 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                onChange={(event) => setSearchTerm(event.target.value)}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value)
+                  setQuestionPage(1)
+                }}
                 placeholder="Pesquisar por tema, tópico ou nº..."
                 type="search"
                 value={searchTerm}
@@ -949,7 +963,10 @@ function TeacherDashboardPage() {
             <select
               aria-label="Filtrar por tema"
               className="h-9 w-[122px] shrink-0 rounded-lg border border-blue-200 bg-white px-2 text-[10px] font-semibold text-blue-950 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              onChange={(event) => setSelectedTopic(event.target.value)}
+              onChange={(event) => {
+                setSelectedTopic(event.target.value)
+                setQuestionPage(1)
+              }}
               value={selectedTopic}
             >
               <option value="all">Todos os Temas</option>
