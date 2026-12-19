@@ -8,6 +8,7 @@ import type {
   SourceRepository,
 } from "../src/modules/sources/source.types.js";
 import type { StudentProfileRepository } from "../src/modules/student/student-profile.types.js";
+import type { StudentLearningRepository } from "../src/modules/student/student-learning.types.js";
 
 /** Fontes de exemplo usadas para testar as rotas sem uma base real. */
 const sources: EducationalSource[] = [
@@ -66,6 +67,11 @@ const studentProfileRepository: StudentProfileRepository = {
   findByUserId: async () => null,
   save: async () => null,
 };
+const studentLearningRepository: StudentLearningRepository = {
+  listPublishedContents: async () => [],
+  findPublishedExercise: async () => null,
+  submitAttempt: async () => null,
+};
 
 function createTestApp() {
   return buildApp({
@@ -73,6 +79,7 @@ function createTestApp() {
     auth: authRepository,
     curriculumReview: curriculumReviewRepository,
     studentProfiles: studentProfileRepository,
+    studentLearning: studentLearningRepository,
     jwtSecret: "test-secret-with-more-than-thirty-two-characters",
   });
 }

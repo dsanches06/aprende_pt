@@ -6,6 +6,7 @@ import type { AuthRepository, AuthUser } from "../../src/modules/auth/auth.types
 import type { CurriculumContentUpdate } from "../../src/modules/curriculum/curriculum-review.types.js";
 import type { CurriculumReviewRepository } from "../../src/modules/curriculum/curriculum-review.types.js";
 import type { StudentProfileRepository } from "../../src/modules/student/student-profile.types.js";
+import type { StudentLearningRepository } from "../../src/modules/student/student-learning.types.js";
 
 const jwtSecret = "test-secret-with-more-than-thirty-two-characters";
 const passwordHash = await bcrypt.hash("correct-password", 4);
@@ -65,6 +66,11 @@ const studentProfileRepository: StudentProfileRepository = {
   findByUserId: async () => null,
   save: async () => null,
 };
+const studentLearningRepository: StudentLearningRepository = {
+  listPublishedContents: async () => [],
+  findPublishedExercise: async () => null,
+  submitAttempt: async () => null,
+};
 
 function createTestApp() {
   return buildApp({
@@ -75,6 +81,7 @@ function createTestApp() {
     auth: authRepository,
     curriculumReview: reviewRepository,
     studentProfiles: studentProfileRepository,
+    studentLearning: studentLearningRepository,
     jwtSecret,
   });
 }

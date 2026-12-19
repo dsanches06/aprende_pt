@@ -8,6 +8,7 @@ import type {
   StudentProfile,
   StudentProfileRepository,
 } from "../../src/modules/student/student-profile.types.js";
+import type { StudentLearningRepository } from "../../src/modules/student/student-learning.types.js";
 
 const jwtSecret = "test-secret-with-more-than-thirty-two-characters";
 const schoolYears: SchoolYear[] = [
@@ -65,6 +66,11 @@ async function createTestApp() {
       return profile;
     },
   };
+  const studentLearning: StudentLearningRepository = {
+    listPublishedContents: async () => [],
+    findPublishedExercise: async () => null,
+    submitAttempt: async () => null,
+  };
 
   const app = buildApp({
     sources: {
@@ -74,6 +80,7 @@ async function createTestApp() {
     auth: authRepository,
     curriculumReview,
     studentProfiles,
+    studentLearning,
     jwtSecret,
   });
   await app.ready();

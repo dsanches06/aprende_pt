@@ -4,6 +4,7 @@ import { buildApp } from "../../src/app.js";
 import type { AuthRepository, AuthUser } from "../../src/modules/auth/auth.types.js";
 import type { CurriculumReviewRepository } from "../../src/modules/curriculum/curriculum-review.types.js";
 import type { StudentProfileRepository } from "../../src/modules/student/student-profile.types.js";
+import type { StudentLearningRepository } from "../../src/modules/student/student-learning.types.js";
 
 const jwtSecret = "test-secret-with-more-than-thirty-two-characters";
 
@@ -40,6 +41,11 @@ function createTestApp() {
     findByUserId: async () => null,
     save: async () => null,
   };
+  const studentLearning: StudentLearningRepository = {
+    listPublishedContents: async () => [],
+    findPublishedExercise: async () => null,
+    submitAttempt: async () => null,
+  };
 
   return buildApp({
     sources: {
@@ -49,6 +55,7 @@ function createTestApp() {
     auth: authRepository,
     curriculumReview,
     studentProfiles,
+    studentLearning,
     jwtSecret,
   });
 }

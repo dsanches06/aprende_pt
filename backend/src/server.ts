@@ -4,6 +4,7 @@ import { createAuthRepository } from "./modules/auth/auth.repository.js";
 import { createCurriculumReviewRepository } from "./modules/curriculum/curriculum-review.repository.js";
 import { createSourceRepository } from "./modules/sources/source.repository.js";
 import { createStudentProfileRepository } from "./modules/student/student-profile.repository.js";
+import { createStudentLearningRepository } from "./modules/student/student-learning.repository.js";
 
 /** Porta HTTP configurável, com 3000 como valor local padrão. */
 const port = Number(process.env.PORT ?? "3000");
@@ -45,6 +46,7 @@ const app = buildApp({
   auth: createAuthRepository(pool),
   curriculumReview: createCurriculumReviewRepository(pool),
   studentProfiles: createStudentProfileRepository(pool),
+  studentLearning: createStudentLearningRepository(pool),
   jwtSecret,
   frontendOrigin,
 });
