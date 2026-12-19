@@ -1,1 +1,6 @@
 @import "tailwindcss";
+
+.auth-dialog::backdrop {
+  background-color: rgb(15 23 42 / 35%);
+  backdrop-filter: blur(4px);
+}

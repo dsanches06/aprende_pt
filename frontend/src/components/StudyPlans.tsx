@@ -46,9 +46,9 @@ function StudyPlans() {
             />
             Planos de Estudo
           </h3>
-          <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-blue-800 sm:text-sm">
+          <span className="mr-5 flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-semibold text-blue-800 sm:mr-6 sm:text-sm lg:mr-12">
             Ver Todos
-            <span className="group inline-flex">
+            <span className="group inline-flex cursor-pointer">
               <ArrowRight
                 aria-hidden="true"
                 className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:scale-125 sm:h-4 sm:w-4"
@@ -59,7 +59,7 @@ function StudyPlans() {
 
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map(({ title, description, Icon, cardClass, iconClass }) => (
-            <li key={title}>
+            <li className="last:lg:pr-6" key={title}>
               <article
                 className={`flex min-h-[112px] items-center gap-2 rounded-2xl border bg-gradient-to-r p-3 sm:p-4 ${cardClass}`}
               >
@@ -82,7 +82,7 @@ function StudyPlans() {
                 </div>
                 <span
                   aria-hidden="true"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/50 text-blue-900 transition-transform duration-200 ease-out hover:scale-110"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/50 text-blue-900 transition-transform duration-200 ease-out hover:scale-110"
                 >
                   <ArrowRight className="h-4 w-4" />
                 </span>
