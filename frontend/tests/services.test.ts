@@ -194,9 +194,55 @@ describe("serviços da API", () => {
   });
 
   it("envia pedidos autenticados de fila, edição e decisão docente", async () => {
-    /** Conteúdo e identificadores usados para simular a revisão docente. */
-    const content = { id: 1, title: "Conteúdo", exercises: [] };
+    /** Pergunta e contexto usados para simular a revisão docente. */
+    const question = {
+      id: 3,
+      prompt: "Quanto é 1 + 1?",
+      type: "multiple_choice",
+      options: ["2", "3"],
+      correctAnswer: "2",
+      explanationAnswer: "1 + 1 = 2.",
+      score: 1,
+      contentId: 1,
+      contentTitle: "Conteúdo",
+      contentExplanation: "Explicação.",
+      contentExamples: [],
+      learningObjectives: ["Calcular."],
+      contentDifficulty: "medium",
+      status: "draft",
+      createdAt: "2026-12-19T10:00:00.000Z",
+      schoolYear: "12.º ano",
+      subject: "Matemática A",
+      topic: "Funções",
+      subtopic: "Domínio",
+      exerciseId: 2,
+      exerciseTitle: "Exercício",
+      exerciseInstructions: "Resolve.",
+      exerciseDifficulty: "easy",
+      reviewStatus: "pending",
+      reviewObservations: null,
+      reviewedAt: null,
+      reviewerName: null,
+    };
+    const stats = {
+      total: 1,
+      pending: 1,
+      validated: 0,
+      adjustmentsRequired: 0,
+      rejected: 0,
+      lastReviewedAt: null,
+    };
     const update = { id: 1, updated: true as const };
+    const assessment = {
+      id: 501,
+      status: "validated" as const,
+      observations: "Tudo correto.",
+      reviewedAt: "2026-12-19T16:45:00.000Z",
+    };
+    const history = [{
+      ...assessment,
+      reviewerName: "Professora Exemplo",
+    }];
     const decision = {
       contentIds: [1],
       decision: "approve" as const,
@@ -204,7 +250,16 @@ describe("serviços da API", () => {
     };
     /** Respostas dos pedidos de fila, três edições e decisão em lote. */
     const fetchMock = mockApiResponses(
-      [content],
+      {
+        items: [question],
+        total: 1,
+        totalContents: 1,
+        page: 2,
+        pageSize: 10,
+        stats,
+      },
+      assessment,
+      history,
       update,
       update,
       update,
@@ -233,8 +288,26 @@ describe("serviços da API", () => {
     };
 
     await expect(
-      curriculumReviewService.listQueue("teacher-token"),
-    ).resolves.toEqual([content]);
+      curriculumReviewService.listQueue("teacher-token", { page: 2 }),
+    ).resolves.toEqual({
+      items: [question],
+      total: 1,
+      totalContents: 1,
+      page: 2,
+      pageSize: 10,
+      stats,
+    });
+    await expect(
+      curriculumReviewService.submitAssessment(
+        "teacher-token",
+        3,
+        "validated",
+        "Tudo correto.",
+      ),
+    ).resolves.toEqual(assessment);
+    await expect(
+      curriculumReviewService.listHistory("teacher-token", 3),
+    ).resolves.toEqual(history);
     await expect(
       curriculumReviewService.updateContent(
         "teacher-token",
@@ -264,17 +337,25 @@ describe("serviços da API", () => {
 
     expect(fetchMock.mock.calls.map(([url]) => requestPath(url))).toEqual([
       "/api/teacher/review-queue",
+      "/api/teacher/review/questions/3/assessment",
+      "/api/teacher/review/questions/3/history",
       "/api/teacher/review/1",
       "/api/teacher/review/1/exercises/2",
       "/api/teacher/review/1/questions/3",
       "/api/teacher/review/decisions",
     ]);
+    expect(new URL(String(fetchMock.mock.calls[0]?.[0])).search).toBe(
+      "?page=2&pageSize=10&status=all",
+    );
     for (const [, options] of fetchMock.mock.calls) {
       expect(options?.headers).toMatchObject({
         Authorization: "Bearer teacher-token",
       });
     }
-    expect(fetchMock.mock.calls[4]?.[1]?.body).toBe(
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(
+      JSON.stringify({ status: "validated", observations: "Tudo correto." }),
+    );
+    expect(fetchMock.mock.calls[6]?.[1]?.body).toBe(
       JSON.stringify({ contentIds: [1], decision: "approve" }),
     );
   });

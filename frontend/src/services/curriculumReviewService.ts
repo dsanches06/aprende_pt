@@ -9,6 +9,19 @@ export type CurriculumQuestionType =
   | "free_response"
   | "true_false";
 
+/** Estado de revisão atual de uma pergunta da fila docente. */
+export type CurriculumReviewStatus =
+  | "pending"
+  | "validated"
+  | "adjustments_required"
+  | "rejected";
+
+/** Decisões que o professor pode guardar para uma pergunta. */
+export type CurriculumReviewAssessmentStatus = Exclude<
+  CurriculumReviewStatus,
+  "pending"
+>;
+
 /** Pergunta guardada num rascunho curricular em revisão. */
 export type CurriculumReviewQuestion = {
   id: number;
@@ -46,6 +59,68 @@ export type CurriculumReviewContent = {
   exercises: CurriculumReviewExercise[];
 };
 
+/** Pergunta pendente com o contexto necessário para revisão docente. */
+export type CurriculumReviewQuestionEntry =
+  CurriculumReviewQuestion & {
+    contentId: number;
+    contentTitle: string;
+    contentExplanation: string;
+    contentExamples: string[];
+    learningObjectives: string[];
+    contentDifficulty: CurriculumDifficulty;
+    status: "draft" | "in_review";
+    createdAt: string;
+    schoolYear: string;
+    subject: string;
+    topic: string;
+    subtopic: string;
+    exerciseId: number;
+    exerciseTitle: string;
+    exerciseInstructions: string;
+    exerciseDifficulty: CurriculumDifficulty;
+    reviewStatus: CurriculumReviewStatus;
+    reviewObservations: string | null;
+    reviewedAt: string | null;
+    reviewerName: string | null;
+  };
+
+/** Contagens atuais da fila docente e da última avaliação guardada. */
+export type CurriculumReviewStatistics = {
+  total: number;
+  pending: number;
+  validated: number;
+  adjustmentsRequired: number;
+  rejected: number;
+  lastReviewedAt: string | null;
+};
+
+/** Página de resultados da fila docente e respetiva contagem total. */
+export type CurriculumReviewPage = {
+  items: CurriculumReviewQuestionEntry[];
+  total: number;
+  totalContents: number;
+  page: number;
+  pageSize: number;
+  stats: CurriculumReviewStatistics;
+};
+
+/** Registo histórico de uma avaliação docente. */
+export type CurriculumReviewHistoryEntry = {
+  id: number;
+  status: CurriculumReviewAssessmentStatus;
+  observations: string | null;
+  reviewedAt: string;
+  reviewerName: string;
+};
+
+/** Resultado de uma avaliação guardada pela API. */
+export type CurriculumReviewSaveResult = {
+  id: number;
+  status: CurriculumReviewAssessmentStatus;
+  observations: string | null;
+  reviewedAt: string;
+};
+
 /** Campos que podem ser atualizados no conteúdo sem alterar os exercícios. */
 export type CurriculumContentUpdate = {
   title: string;
@@ -81,11 +156,66 @@ export type CurriculumDecisionResult = {
   updated: number;
 };
 
-/** Lista os conteúdos pendentes de revisão para o professor autenticado. */
-async function listQueue(token: string): Promise<CurriculumReviewContent[]> {
-  return apiRequest<CurriculumReviewContent[]>("/api/teacher/review-queue", {
-    token,
+/** Parâmetros da pesquisa paginada da fila de revisão docente. */
+export type CurriculumReviewQueueOptions = {
+  page?: number;
+  pageSize?: number;
+  status?: CurriculumReviewStatus | "all";
+  search?: string;
+  signal?: AbortSignal;
+};
+
+/** Lista uma página de perguntas pendentes para o professor autenticado. */
+async function listQueue(
+  token: string,
+  options: CurriculumReviewQueueOptions = {},
+): Promise<CurriculumReviewPage> {
+  const {
+    page = 1,
+    pageSize = 10,
+    status = "all",
+    search = "",
+    signal,
+  } = options;
+  const query = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+    status,
+    ...(search.trim() ? { search: search.trim() } : {}),
   });
+  return apiRequest<CurriculumReviewPage>(
+    `/api/teacher/review-queue?${query.toString()}`,
+    { token, signal },
+  );
+}
+
+/** Guarda a avaliação docente e as observações opcionais da pergunta. */
+async function submitAssessment(
+  token: string,
+  questionId: number,
+  status: CurriculumReviewAssessmentStatus,
+  observations: string,
+): Promise<CurriculumReviewSaveResult> {
+  return apiRequest<CurriculumReviewSaveResult>(
+    `/api/teacher/review/questions/${questionId}/assessment`,
+    {
+      method: "POST",
+      token,
+      body: { status, observations },
+    },
+  );
+}
+
+/** Consulta o histórico de avaliações da pergunta selecionada. */
+async function listHistory(
+  token: string,
+  questionId: number,
+  signal?: AbortSignal,
+): Promise<CurriculumReviewHistoryEntry[]> {
+  return apiRequest<CurriculumReviewHistoryEntry[]>(
+    `/api/teacher/review/questions/${questionId}/history`,
+    { token, signal },
+  );
 }
 
 /** Atualiza os campos editáveis de um conteúdo em revisão. */
@@ -141,6 +271,8 @@ async function submitDecision(
 /** Operações de revisão curricular protegidas por autenticação docente. */
 export const curriculumReviewService = {
   listQueue,
+  submitAssessment,
+  listHistory,
   updateContent,
   updateExercise,
   updateQuestion,

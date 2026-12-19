@@ -3,7 +3,6 @@ import heroImage from '../assets/hero.png'
 import AuthActions from '../components/auth/AuthActions'
 import AuthModal, { type AuthMode } from '../components/auth/AuthModal'
 import FeatureHighlights from '../components/FeatureHighlights'
-import FeatureWave from '../components/FeatureWave'
 import StudyPlans from '../components/StudyPlans'
 import { useAuth } from '../context/useAuth'
 
@@ -66,7 +65,6 @@ function HomePage() {
         />
       )}
       <StudyPlans />
-      <FeatureWave />
     </div>
   )
 }

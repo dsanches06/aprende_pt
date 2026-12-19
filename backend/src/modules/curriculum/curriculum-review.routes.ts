@@ -5,10 +5,54 @@ import {
   parseCurriculumQuestionDraft,
 } from "./curriculum-draft.js";
 import { CurriculumReviewConflictError } from "./curriculum-review.repository.js";
-import type { CurriculumReviewRepository } from "./curriculum-review.types.js";
+import type {
+  CurriculumReviewAssessmentStatus,
+  CurriculumReviewRepository,
+  CurriculumReviewStatus,
+} from "./curriculum-review.types.js";
 import { requireTeacher } from "../auth/auth.routes.js";
 import type { AuthRepository } from "../auth/auth.types.js";
-import { isPositiveSafeInteger, parsePositiveId } from "../../utils/validation.js";
+import {
+  isPositiveSafeInteger,
+  isRecord,
+  parsePositiveId,
+} from "../../utils/validation.js";
+
+const DEFAULT_REVIEW_PAGE_SIZE = 10;
+const MAX_REVIEW_PAGE_SIZE = 100;
+const reviewStatuses = new Set<CurriculumReviewStatus>([
+  "pending",
+  "validated",
+  "adjustments_required",
+  "rejected",
+]);
+const assessmentStatuses = new Set<CurriculumReviewAssessmentStatus>([
+  "validated",
+  "adjustments_required",
+  "rejected",
+]);
+
+/** Lê um inteiro positivo de um parâmetro de paginação textual. */
+function parsePageParameter(
+  value: unknown,
+  fallback: number,
+): number | undefined {
+  if (value === undefined) return fallback;
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return undefined;
+  const parsed = Number(value);
+  return isPositiveSafeInteger(parsed) ? parsed : undefined;
+}
+
+/** Confirma um filtro de fila suportado pela API. */
+function isReviewQueueFilter(
+  value: unknown,
+): value is CurriculumReviewStatus | "all" {
+  return (
+    value === "all" ||
+    (typeof value === "string" &&
+      reviewStatuses.has(value as CurriculumReviewStatus))
+  );
+}
 
 /** Dependências injetadas nas rotas de revisão docente. */
 type CurriculumReviewRouteOptions = {
@@ -23,10 +67,162 @@ const curriculumReviewRoutes: FastifyPluginAsync<
   /** Verificação docente partilhada pelas rotas de revisão. */
   const preHandler = requireTeacher(options.authRepository);
 
-  app.get(
+  app.get<{
+    Querystring: {
+      page?: string;
+      pageSize?: string;
+      status?: string;
+      search?: string;
+    };
+  }>(
     "/api/teacher/review-queue",
     { preHandler },
-    async () => ({ data: await options.repository.list() }),
+    async (request, reply) => {
+      /** Parâmetros de página recebidos pela API, com valores predefinidos. */
+      const query = request.query as {
+        page?: unknown;
+        pageSize?: unknown;
+        status?: unknown;
+        search?: unknown;
+      };
+      const page = parsePageParameter(query.page, 1);
+      const pageSize = parsePageParameter(
+        query.pageSize,
+        DEFAULT_REVIEW_PAGE_SIZE,
+      );
+      const status = query.status ?? "all";
+      const search =
+        typeof query.search === "string" ? query.search.trim() : "";
+
+      if (
+        page === undefined ||
+        pageSize === undefined ||
+        pageSize > MAX_REVIEW_PAGE_SIZE ||
+        !Number.isSafeInteger((page - 1) * pageSize) ||
+        !isReviewQueueFilter(status) ||
+        (query.search !== undefined && typeof query.search !== "string") ||
+        search.length > 120
+      ) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_REVIEW_QUEUE_FILTER",
+            message:
+              "Indica uma página positiva, um pageSize entre 1 e 100 e um estado de revisão válido.",
+          },
+        });
+      }
+
+      return {
+        data: await options.repository.list({
+          page,
+          pageSize,
+          status,
+          search,
+        }),
+      };
+    },
+  );
+
+  app.get<{
+    Params: { questionId: string };
+  }>(
+    "/api/teacher/review/questions/:questionId/history",
+    { preHandler },
+    async (request, reply) => {
+      const questionId = parsePositiveId(request.params.questionId);
+      if (questionId === undefined) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_QUESTION_ID",
+            message: "O identificador da pergunta tem de ser positivo.",
+          },
+        });
+      }
+
+      const history = await options.repository.listHistory(questionId);
+      if (history === null) {
+        return reply.code(404).send({
+          error: {
+            code: "REVIEW_QUESTION_NOT_FOUND",
+            message: "A pergunta não existe na fila de revisão.",
+          },
+        });
+      }
+      return { data: history };
+    },
+  );
+
+  app.post<{
+    Params: { questionId: string };
+    Body: unknown;
+  }>(
+    "/api/teacher/review/questions/:questionId/assessment",
+    { preHandler },
+    async (request, reply) => {
+      const questionId = parsePositiveId(request.params.questionId);
+      if (questionId === undefined) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_QUESTION_ID",
+            message: "O identificador da pergunta tem de ser positivo.",
+          },
+        });
+      }
+
+      const body = request.body;
+      const status =
+        isRecord(body) &&
+        typeof body.status === "string" &&
+        assessmentStatuses.has(
+          body.status as CurriculumReviewAssessmentStatus,
+        )
+          ? (body.status as CurriculumReviewAssessmentStatus)
+          : undefined;
+      const observations =
+        isRecord(body) && body.observations !== undefined
+          ? body.observations
+          : null;
+      if (
+        !status ||
+        (observations !== null &&
+          (typeof observations !== "string" || observations.length > 2000))
+      ) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_QUESTION_ASSESSMENT",
+            message:
+              "Indica uma decisão válida e observações opcionais até 2000 caracteres.",
+          },
+        });
+      }
+
+      const teacherId = parsePositiveId(request.user.sub);
+      if (teacherId === undefined) {
+        return reply.code(401).send({
+          error: {
+            code: "UNAUTHORIZED",
+            message: "O token de autenticação é inválido.",
+          },
+        });
+      }
+
+      const assessment = await options.repository.saveAssessment(
+        questionId,
+        teacherId,
+        status,
+        typeof observations === "string" ? observations.trim() || null : null,
+      );
+      if (assessment === null) {
+        return reply.code(404).send({
+          error: {
+            code: "REVIEW_QUESTION_NOT_FOUND",
+            message: "A pergunta não existe na fila de revisão.",
+          },
+        });
+      }
+
+      return { data: assessment };
+    },
   );
 
   app.patch<{

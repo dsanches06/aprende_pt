@@ -32,6 +32,18 @@ const inactiveTeacher: AuthUser = {
 };
 const users = [teacher, student, inactiveTeacher];
 const decisions: Array<{ ids: number[]; decision: "approve" | "reject" }> = [];
+const reviewPageQueries: Array<{
+  page: number;
+  pageSize: number;
+  status: "all" | "pending" | "validated" | "adjustments_required" | "rejected";
+  search: string;
+}> = [];
+const assessmentCalls: Array<{
+  questionId: number;
+  teacherId: number;
+  status: "validated" | "adjustments_required" | "rejected";
+  observations: string | null;
+}> = [];
 let questionUpdates = 0;
 let exerciseUpdates = 0;
 const contentUpdates: Array<{ id: number; content: CurriculumContentUpdate }> = [];
@@ -44,7 +56,33 @@ const authRepository: AuthRepository = {
 };
 
 const reviewRepository: CurriculumReviewRepository = {
-  list: async () => [],
+  list: async (options) => {
+    reviewPageQueries.push(options);
+    return {
+      items: [],
+      total: 0,
+      totalContents: 0,
+      stats: {
+        total: 0,
+        pending: 0,
+        validated: 0,
+        adjustmentsRequired: 0,
+        rejected: 0,
+        lastReviewedAt: null,
+      },
+      ...options,
+    };
+  },
+  saveAssessment: async (questionId, teacherId, status, observations) => {
+    assessmentCalls.push({ questionId, teacherId, status, observations });
+    return {
+      id: 501,
+      status,
+      observations,
+      reviewedAt: "2026-12-19T16:45:00.000Z",
+    };
+  },
+  listHistory: async () => [],
   updateContent: async (id, content) => {
     contentUpdates.push({ id, content });
     return true;
@@ -172,11 +210,146 @@ test("fila de revisão exige JWT e papel docente ativo", async (t) => {
   const token = await login(app);
   const authorized = await app.inject({
     method: "GET",
-    url: "/api/teacher/review-queue",
+    url: "/api/teacher/review-queue?page=2&pageSize=7&status=validated&search=complex",
     headers: { authorization: `Bearer ${token}` },
   });
   assert.equal(authorized.statusCode, 200);
-  assert.deepEqual(authorized.json(), { data: [] });
+  assert.deepEqual(authorized.json(), {
+    data: {
+      items: [],
+      total: 0,
+      totalContents: 0,
+      page: 2,
+      pageSize: 7,
+      stats: {
+        total: 0,
+        pending: 0,
+        validated: 0,
+        adjustmentsRequired: 0,
+        rejected: 0,
+        lastReviewedAt: null,
+      },
+    },
+  });
+  assert.deepEqual(reviewPageQueries.at(-1), {
+    page: 2,
+    pageSize: 7,
+    status: "validated",
+    search: "complex",
+  });
+
+  const defaults = await app.inject({
+    method: "GET",
+    url: "/api/teacher/review-queue",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.deepEqual(reviewPageQueries.at(-1), {
+    page: 1,
+    pageSize: 10,
+    status: "all",
+    search: "",
+  });
+  assert.deepEqual(defaults.json().data, {
+    items: [],
+    total: 0,
+    totalContents: 0,
+    page: 1,
+    pageSize: 10,
+    stats: {
+      total: 0,
+      pending: 0,
+      validated: 0,
+      adjustmentsRequired: 0,
+      rejected: 0,
+      lastReviewedAt: null,
+    },
+  });
+});
+
+test("fila de revisão rejeita parâmetros de paginação inválidos", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+  const token = await login(app);
+
+  for (const query of [
+    "page=0",
+    "pageSize=101",
+    "page=abc",
+    "status=unknown",
+    `search=${"x".repeat(121)}`,
+  ]) {
+    const response = await app.inject({
+      method: "GET",
+      url: `/api/teacher/review-queue?${query}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(response.statusCode, 400);
+    assert.equal(
+      response.json().error.code,
+      "INVALID_REVIEW_QUEUE_FILTER",
+    );
+  }
+});
+
+test("guarda avaliação por pergunta e devolve o histórico", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+  const token = await login(app);
+
+  const assessmentResponse = await app.inject({
+    method: "POST",
+    url: "/api/teacher/review/questions/31/assessment",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      status: "adjustments_required",
+      observations: "Rever a explicação da resposta.",
+    },
+  });
+  assert.equal(assessmentResponse.statusCode, 200);
+  assert.deepEqual(assessmentResponse.json().data, {
+    id: 501,
+    status: "adjustments_required",
+    observations: "Rever a explicação da resposta.",
+    reviewedAt: "2026-12-19T16:45:00.000Z",
+  });
+  assert.deepEqual(assessmentCalls.at(-1), {
+    questionId: 31,
+    teacherId: teacher.id,
+    status: "adjustments_required",
+    observations: "Rever a explicação da resposta.",
+  });
+
+  const historyResponse = await app.inject({
+    method: "GET",
+    url: "/api/teacher/review/questions/31/history",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(historyResponse.statusCode, 200);
+  assert.deepEqual(historyResponse.json().data, []);
+});
+
+test("avaliação por pergunta valida a decisão e o limite das observações", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+  const token = await login(app);
+
+  for (const payload of [
+    { status: "pending" },
+    { status: "unknown" },
+    { status: "validated", observations: "x".repeat(2001) },
+  ]) {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/teacher/review/questions/31/assessment",
+      headers: { authorization: `Bearer ${token}` },
+      payload,
+    });
+    assert.equal(response.statusCode, 400);
+    assert.equal(
+      response.json().error.code,
+      "INVALID_QUESTION_ASSESSMENT",
+    );
+  }
 });
 
 test("CORS permite a origem configurada do frontend", async (t) => {

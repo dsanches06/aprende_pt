@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router'
+import FeatureWave from '../components/FeatureWave'
 import Sidebar from '../components/Sidebar'
 
 function MainLayout() {
@@ -7,6 +8,7 @@ function MainLayout() {
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col">
         <Outlet />
+        <FeatureWave />
       </main>
     </div>
   )
