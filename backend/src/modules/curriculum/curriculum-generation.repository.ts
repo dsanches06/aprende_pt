@@ -4,6 +4,11 @@ import { isOpenLicenseUrl } from "../ingestion/connectors/pdf-license.js";
 import type { CurriculumDraft } from "./curriculum-draft.js";
 import { generateCurriculumDraft } from "./ai/curriculum-generator.js";
 import type { JsonGenerationProvider } from "./ai/ai-provider.js";
+import {
+  formatMathA12CurriculumReference,
+  MATH_A_12_CURRICULUM_REFERENCE,
+} from "./math-a-12-reference.js";
+import { DGE_CURRICULUM_URL } from "../ingestion/connectors/dge.connector.js";
 
 /** Documento extraído que pode originar rascunhos curriculares. */
 type CurriculumDocument = {
@@ -20,6 +25,11 @@ type CurriculumDocumentPage = {
   page_number: number;
   extracted_text: string;
 };
+
+/** Normaliza rótulos para validar o ano e a disciplina devolvidos pelo modelo. */
+function normalizeCurriculumName(value: string): string {
+  return value.normalize("NFC").trim().toLocaleLowerCase("pt-PT");
+}
 
 /** Contadores apresentados no resultado do comando de geração. */
 export type CurriculumGenerationResult = {
@@ -188,8 +198,11 @@ async function persistCurriculumDraft(
         }
 
         for (const objective of subtopic.objectives) {
-          const pageId = pageIds.get(objective.pageNumber);
-          if (pageId === undefined) {
+          const pageId =
+            objective.pageNumber === null
+              ? null
+              : pageIds.get(objective.pageNumber);
+          if (pageId === undefined && pages.length > 0) {
             throw new Error(
               `A página ${objective.pageNumber} do objetivo não existe no documento.`,
             );
@@ -202,10 +215,10 @@ async function persistCurriculumDraft(
                ON CONFLICT (subtopic_id, code) DO NOTHING`,
             [
               subtopicId,
-              pageId,
+              pageId ?? null,
               objectiveCode(
                 document.id,
-                objective.pageNumber,
+                objective.pageNumber ?? 0,
                 objective.code,
                 objective.description,
               ),
@@ -303,6 +316,191 @@ async function persistCurriculumDraft(
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
+    throw error;
+  }
+}
+
+/** Gera conteúdos originais a partir do resumo curricular, sem importar o PDF. */
+export async function generateMathA12CurriculumReference(
+  pool: Pool,
+  documentId: number,
+  providers: JsonGenerationProvider[],
+): Promise<CurriculumGenerationResult> {
+  if (!Number.isInteger(documentId) || documentId < 1) {
+    throw new Error("O ID do documento tem de ser um inteiro positivo.");
+  }
+
+  const documentResult = await pool.query<
+    CurriculumDocument & { url: string | null; source_url: string | null }
+  >(
+    `SELECT d.id, d.source_id, d.title, d.url, d.license_url,
+            d.processing_status, s.url AS source_url
+     FROM documents AS d
+     JOIN educational_sources AS s ON s.id = d.source_id
+     WHERE d.id = $1`,
+    [documentId],
+  );
+  const document = documentResult.rows[0];
+  if (!document) {
+    throw new Error(`O documento ${documentId} não existe.`);
+  }
+  if (
+    document.source_url !== DGE_CURRICULUM_URL ||
+    document.url !== MATH_A_12_CURRICULUM_REFERENCE.documentUrl
+  ) {
+    throw new Error(
+      "A geração por referência está disponível apenas para as Aprendizagens Essenciais de Matemática A do 12.º ano da DGE.",
+    );
+  }
+  if (isOpenLicenseUrl(document.license_url ?? undefined)) {
+    throw new Error(
+      "Este documento tem uma licença aberta; usa a geração normal baseada no PDF licenciado.",
+    );
+  }
+  if (document.processing_status !== "pending") {
+    throw new Error(
+      "A geração por referência exige que o PDF permaneça por importar.",
+    );
+  }
+
+  const pageResult = await pool.query<{ id: number }>(
+    "SELECT id FROM document_pages WHERE document_id = $1 LIMIT 1",
+    [document.id],
+  );
+  if (pageResult.rows.length > 0) {
+    throw new Error(
+      "Este documento já tem páginas extraídas; usa o fluxo de geração licenciado.",
+    );
+  }
+
+  const jobResult = await pool.query<{ id: number }>(
+    `INSERT INTO ingestion_jobs
+       (source_id, document_id, job_type, status, started_at)
+     VALUES ($1, $2, 'classification', 'processing', CURRENT_TIMESTAMP)
+     RETURNING id`,
+    [document.source_id, document.id],
+  );
+  const jobId = jobResult.rows[0]?.id;
+  if (jobId === undefined) {
+    throw new Error("Não foi possível criar o trabalho de geração curricular.");
+  }
+
+  try {
+    const generatedTopics: CurriculumDraft["topics"] = [];
+    const modelsUsed = new Set<string>();
+
+    for (const [topicIndex, topic] of
+      MATH_A_12_CURRICULUM_REFERENCE.topics.entries()) {
+      const generatedSubtopics: CurriculumDraft["topics"][number]["subtopics"] =
+        [];
+      let topicDescription: string | undefined;
+
+      for (const [subtopicIndex, subtopic] of topic.subtopics.entries()) {
+        const generation = await generateCurriculumDraft(
+          [
+            {
+              pageNumber: 1,
+              extractedText: formatMathA12CurriculumReference(
+                topic,
+                subtopic,
+              ),
+            },
+          ],
+          providers,
+          { referenceOnly: true },
+        );
+        if (
+          normalizeCurriculumName(generation.draft.schoolYear.name) !==
+            normalizeCurriculumName(MATH_A_12_CURRICULUM_REFERENCE.schoolYear) ||
+          normalizeCurriculumName(generation.draft.schoolYear.level) !==
+            normalizeCurriculumName(MATH_A_12_CURRICULUM_REFERENCE.level) ||
+          normalizeCurriculumName(generation.draft.subject) !==
+            normalizeCurriculumName(MATH_A_12_CURRICULUM_REFERENCE.subject)
+        ) {
+          throw new Error(
+            "O modelo devolveu um ano, nível ou disciplina diferente da referência Matemática A do 12.º ano.",
+          );
+        }
+
+        const generatedTopic = generation.draft.topics[0];
+        const generatedSubtopic = generatedTopic?.subtopics[0];
+        if (
+          !generatedTopic ||
+          generation.draft.topics.length !== 1 ||
+          normalizeCurriculumName(generatedTopic.name) !==
+            normalizeCurriculumName(topic.name) ||
+          generatedTopic.subtopics.length !== 1 ||
+          !generatedSubtopic ||
+          normalizeCurriculumName(generatedSubtopic.name) !==
+            normalizeCurriculumName(subtopic.name)
+        ) {
+          throw new Error(
+            `O modelo não preservou a estrutura curricular de referência do subtema ${subtopic.name}.`,
+          );
+        }
+
+        topicDescription ??= generatedTopic.description;
+        generatedSubtopics.push({
+          ...generatedSubtopic,
+          displayOrder: subtopicIndex,
+        });
+        generation.modelsUsed.forEach((model) => modelsUsed.add(model));
+      }
+
+      generatedTopics.push({
+        name: topic.name,
+        description: topicDescription ?? topic.name,
+        displayOrder: topicIndex,
+        subtopics: generatedSubtopics,
+      });
+    }
+
+    const draft: CurriculumDraft = {
+      schoolYear: {
+        name: MATH_A_12_CURRICULUM_REFERENCE.schoolYear,
+        level: MATH_A_12_CURRICULUM_REFERENCE.level,
+      },
+      subject: MATH_A_12_CURRICULUM_REFERENCE.subject,
+      topics: generatedTopics,
+    };
+
+    const client = await pool.connect();
+    try {
+      await persistCurriculumDraft(
+        client,
+        document,
+        [],
+        draft,
+        jobId,
+        [...modelsUsed],
+      );
+    } finally {
+      client.release();
+    }
+
+    return {
+      jobId,
+      documentId,
+      schoolYear: draft.schoolYear.name,
+      subject: draft.subject,
+      ...countDraftItems(draft),
+      modelsUsed: [...modelsUsed],
+      reviewStatus: "review_required",
+    };
+  } catch (error) {
+    await pool.query(
+      `UPDATE ingestion_jobs
+       SET status = 'failed',
+           error_message = $1,
+           completed_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [
+        error instanceof Error
+          ? error.message.slice(0, 4_000)
+          : "Erro desconhecido na geração curricular por referência.",
+        jobId,
+      ],
+    );
     throw error;
   }
 }

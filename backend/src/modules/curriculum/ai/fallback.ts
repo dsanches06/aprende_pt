@@ -14,6 +14,7 @@ export type GeneratedBatch = JsonGenerationResponse & {
 export async function generateJsonWithFallback(
   providers: JsonGenerationProvider[],
   request: JsonGenerationRequest,
+  validateResponse?: (text: string) => void,
 ): Promise<GeneratedBatch> {
   if (providers.length === 0) {
     throw new AIConfigurationError(
@@ -25,6 +26,17 @@ export async function generateJsonWithFallback(
     try {
       const response = await provider.generateJson(request);
       if (response.text.trim()) {
+        if (validateResponse) {
+          try {
+            validateResponse(response.text);
+          } catch (error) {
+            throw new AIProviderError(
+              `${provider.name} ${response.model} devolveu uma resposta incompatível com o formato esperado.`,
+              error,
+              { retryable: true },
+            );
+          }
+        }
         return { ...response, provider: provider.name };
       }
 
@@ -44,7 +56,7 @@ export async function generateJsonWithFallback(
       }
 
       console.warn(
-        `Falha transitória em ${provider.name} ${provider.model}; a tentar ${nextProvider.name} ${nextProvider.model}.`,
+        `Falha recuperável em ${provider.name} ${provider.model}; a tentar ${nextProvider.name} ${nextProvider.model}.`,
       );
     }
   }

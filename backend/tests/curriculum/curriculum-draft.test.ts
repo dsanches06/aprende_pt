@@ -82,6 +82,29 @@ test("rejeita referências a páginas que não pertencem ao lote", () => {
   );
 });
 
+/** Aceita objetivos sem página apenas no fluxo de referência curricular. */
+test("permite objetivos sem página no modo de referência", () => {
+  const referenceDraft = JSON.stringify(validDraft).replace(
+    '"pageNumber":2',
+    '"pageNumber":null',
+  );
+
+  assert.throws(
+    () => parseCurriculumBatch(referenceDraft, new Set()),
+    /não pertence ao lote de origem/,
+  );
+
+  const parsed = parseCurriculumBatch(
+    referenceDraft,
+    new Set([1]),
+    true,
+  );
+  assert.equal(
+    parsed.topics[0]?.subtopics[0]?.objectives[0]?.pageNumber,
+    null,
+  );
+});
+
 /** Rejeita respostas corretas que não correspondem às opções apresentadas. */
 test("rejeita respostas múltipla escolha ausentes das opções", () => {
   const invalidDraft = structuredClone(validDraft);
@@ -91,5 +114,20 @@ test("rejeita respostas múltipla escolha ausentes das opções", () => {
   assert.throws(
     () => parseCurriculumBatch(JSON.stringify(invalidDraft), new Set([2])),
     /tem de corresponder a uma opção/,
+  );
+});
+
+/** Rejeita opções desnecessárias nos tipos sem escolha múltipla. */
+test("valida opções de acordo com o tipo de pergunta", () => {
+  const invalidDraft = structuredClone(validDraft);
+  const question =
+    invalidDraft.topics[0].subtopics[0].contents[0].exercises[0].questions[0];
+  question.type = "free_response";
+  question.options = [];
+  question.correctAnswer = "1/2";
+
+  assert.throws(
+    () => parseCurriculumBatch(JSON.stringify(invalidDraft), new Set([2])),
+    /options tem de ser null para este tipo/,
   );
 });

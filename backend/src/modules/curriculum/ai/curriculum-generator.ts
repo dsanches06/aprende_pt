@@ -18,6 +18,7 @@ function normalizeName(value: string): string {
 /** Prompt que pede conteúdo original e devolve JSON limitado ao contrato esperado. */
 function createCurriculumRequest(
   batch: CurriculumPageBatch,
+  referenceOnly: boolean,
 ): {
   systemPrompt: string;
   userPrompt: string;
@@ -27,18 +28,33 @@ function createCurriculumRequest(
   const pagesText = batch.pages
     .map(
       (page) =>
-        `[[PÁGINA ${page.pageNumber}]]\n${page.extractedText}`,
+        `${
+          referenceOnly
+            ? "[[RESUMO CURRICULAR]]"
+            : `[[PÁGINA ${page.pageNumber}]]`
+        }\n${page.extractedText}`,
     )
     .join("\n\n");
 
   return {
     systemPrompt: [
       "És um assistente pedagógico para o currículo escolar português.",
+      "Escreve em português europeu (pt-PT), com vocabulário e ortografia de Portugal.",
       "Usa o texto fornecido apenas para identificar ano escolar, disciplina, temas, subtemas e objetivos curriculares.",
       "Escreve explicações, exemplos e exercícios originais; não copies frases longas, exercícios ou soluções do documento.",
-      "Cada objetivo deve indicar o número da página de origem, usando apenas os marcadores de página fornecidos.",
+      "Confirma que cada resposta correta resolve a pergunta e que cada pergunta de escolha múltipla tem exatamente uma opção correta.",
+      referenceOnly
+        ? "A entrada é um resumo curricular de referência sem paginação. Define pageNumber como null em todos os objetivos."
+        : "Cada objetivo deve indicar o número da página de origem, usando apenas os marcadores de página fornecidos.",
+      ...(referenceOnly
+        ? [
+            "Preserva exatamente os nomes de temas e subtemas apresentados no resumo; não acrescentes nem omitas nenhum.",
+          ]
+        : []),
       "Gera exatamente um conteúdo e um exercício por subtema, com três perguntas por exercício.",
       "learningObjectives deve conter as descrições exatas dos objetivos apresentados no array objectives do mesmo subtema.",
+      "Mantém as explicações, exemplos, enunciados e justificações concisos. Escreve expressões matemáticas em texto simples, sem LaTeX nem barras invertidas.",
+      "Não uses opções vazias: perguntas free_response e true_false usam options null; perguntas multiple_choice usam entre 2 e 8 opções.",
       "Devolve exclusivamente um objeto JSON válido, sem Markdown nem texto fora do JSON.",
       "Usa este formato:",
       JSON.stringify({
@@ -58,7 +74,7 @@ function createCurriculumRequest(
                   {
                     code: null,
                     description: "Objetivo curricular",
-                    pageNumber: 1,
+                    pageNumber: referenceOnly ? null : 1,
                     displayOrder: 0,
                   },
                 ],
@@ -94,7 +110,7 @@ function createCurriculumRequest(
         ],
       }),
       "Cada pergunta deve usar type multiple_choice, free_response ou true_false.",
-      "Para multiple_choice, correctAnswer deve coincidir exatamente com uma opção; para true_false usa booleano; para free_response usa texto.",
+      "Para multiple_choice, inclui 2 a 8 opções e faz correctAnswer coincidir exatamente com uma delas; para free_response e true_false, options tem de ser null; true_false usa resposta booleana e free_response usa texto.",
       "Usa difficulty easy, medium ou hard; code pode ser null quando o documento não fornecer código.",
       "Usa índices displayOrder inteiros a partir de zero.",
     ].join("\n"),
@@ -190,6 +206,7 @@ export type CurriculumGeneration = {
 export async function generateCurriculumDraft(
   pages: CurriculumTextPage[],
   providers: JsonGenerationProvider[],
+  options: { referenceOnly?: boolean } = {},
 ): Promise<CurriculumGeneration> {
   const batches = createCurriculumPageBatches(pages);
   let draft: CurriculumDraft | undefined;
@@ -199,14 +216,22 @@ export async function generateCurriculumDraft(
     const allowedPageNumbers = new Set(
       batch.pages.map((page) => page.pageNumber),
     );
+    let parsed: CurriculumBatchDraft | undefined;
     const generated: GeneratedBatch = await generateJsonWithFallback(
       providers,
-      createCurriculumRequest(batch),
+      createCurriculumRequest(batch, options.referenceOnly === true),
+      (text) => {
+        parsed = parseCurriculumBatch(
+          text,
+          allowedPageNumbers,
+          options.referenceOnly === true,
+        );
+      },
     );
-    const parsed = parseCurriculumBatch(
-      generated.text,
-      allowedPageNumbers,
-    );
+    if (!parsed) {
+      throw new Error("Não foi possível validar a estrutura curricular.");
+    }
+
     draft = mergeBatch(draft, parsed);
     modelsUsed.add(`${generated.provider}:${generated.model}`);
   }

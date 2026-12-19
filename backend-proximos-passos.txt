@@ -6,23 +6,27 @@ ESTADO ATUAL
 - PDFs sem licença comprovada permanecem apenas como referências. PDFs digitalizados sem texto ainda não têm OCR.
 - O IAVE foi substituído pela EduQA no catálogo. A página oficial aponta para um índice S3 cujo robots.txt respondeu 403; a política fail-closed impede consultar esse índice até as regras serem confirmáveis.
 - O acesso ao Estudo Autónomo falhou por timeout; ainda falta validar a ingestão com fontes reais.
-- Revalidação de 18/12/2026: EduQA permite a página oficial, mas o robots.txt do arquivo S3 continua a responder 403. A página de Aprendizagens Essenciais da DGE e a do Júri Nacional de Exames expiraram; o robots.txt da DGE define Crawl-delay de 10 segundos.
+- Revalidação de 19/12/2026: a página de Aprendizagens Essenciais da DGE responde e lista a referência atual de Matemática A do 12.º ano; o robots.txt da DGE define Crawl-delay de 10 segundos. A página antiga do Júri Nacional de Exames devolve 404. EduQA mantém a página oficial, mas o robots.txt do arquivo S3 responde 403.
 - RTP Ensina, NAU, PNL2027 e Pordata responderam ao robots.txt e às páginas iniciais; isso não comprova licença para reutilizar conteúdos. Exigir licença explícita por documento e manter apenas referências enquanto não houver autorização.
 - A ANQEP foi extinta com efeitos a 1 de julho de 2026; as suas atribuições foram distribuídas por EduQA, DGERT e IEFP. Não adicionar a ANQEP como fonte ativa.
 - O robots.txt do OpenStax restringe /books/ ao GPTBot; não tentar consultar esses livros. A página inicial não comprova licença específica de cada livro nem adequação ao currículo português.
 - Não foi possível confirmar regras para Khan Academy (robots.txt devolveu uma página de erro), Rede de Bibliotecas Escolares (HTTP 404) ou Diário da República (robots.txt redirecionou para uma página de erro). Não consultar conteúdo desses hosts até confirmar as regras.
-- O fluxo de geração curricular em lote está implementado: Gemini principal, segundo modelo Gemini e, em falhas transitórias, Groq 20b seguido de Groq 120b. Produz objetivos, conteúdos e exercícios originais em rascunho; não publica automaticamente.
-- O comando exige um documento já processado, associado a uma licença CC BY, CC BY-SA ou CC0 explícita. Os textos enviados aos fornecedores de IA são limitados a lotes e a 20 chamadas por documento.
-- As chaves GEMINI_API_KEY e GROQ_API_KEY ainda não estão configuradas no ambiente local; não as partilhar no chat nem as guardar no Git.
+- O fluxo de geração curricular em lote está implementado: Gemini principal, segundo modelo Gemini e Groq 20b/120b como fallback para falhas transitórias ou respostas incompatíveis com o esquema. Produz objetivos, conteúdos e exercícios originais em rascunho; não publica automaticamente.
+- Recolha DGE concluída em 19/12/2026: 112 referências registadas, sem PDFs licenciados transferidos. A referência oficial de Matemática A do 12.º ano tem ID 35, licença não declarada, estado pending e zero páginas extraídas.
+- O arquivo EduQA permanece sem consulta ao índice S3 porque o respetivo robots.txt devolve HTTP 403. O link do índice está guardado como metadado; ainda não há links individuais de provas no catálogo.
+- Geração por referência curricular executada para Matemática A do 12.º ano: 3 temas obrigatórios, 12 subtemas, 12 conteúdos, 12 exercícios e 36 perguntas. O trabalho 7 está em review_required; os conteúdos continuam em draft. Foram corrigidas perguntas ambíguas ou incorretas e reforçada a cobertura do valor esperado, mas o conjunto ainda exige revisão de um professor.
+- O comando `npm run generate:curriculum-reference -- <document-id>` usa um resumo curricular próprio, não extrai nem envia o PDF da DGE e não inclui temas opcionais sem indicação da escola.
+- A geração baseada num PDF continua a exigir texto extraído de documento com licença aberta explícita (CC BY, CC BY-SA ou CC0). Respostas que não respeitam o esquema validado também acionam o fornecedor seguinte; erros permanentes de pedido/configuração não acionam fallback.
+- As chaves Gemini e Groq estão configuradas apenas no `backend/.env` local e não podem ser partilhadas nem guardadas no Git.
 
 PRÓXIMAS ETAPAS
-1. Configurar as chaves de Gemini e Groq apenas no backend/.env local ou no gestor de segredos do ambiente de execução.
-2. Obter legalmente um PDF curricular com licença aberta explícita e importá-lo com npm run import:curriculum-pdf -- <source-id> "<pdf-path>" "<title>" <https-document-url> <license-url>; confirmar o ID devolvido.
-3. Executar npm run generate:curriculum -- <document-id> e rever os objetivos, conteúdos e exercícios gerados antes de qualquer publicação.
-4. Criar uma API/interface de revisão para professores aprovarem, editarem ou rejeitarem rascunhos em lote.
+1. Pedir a um professor de Matemática para rever as 36 perguntas, respostas e explicações; confirmar rigor, alinhamento curricular e português europeu antes de qualquer publicação.
+2. Implementar validação matemática automatizada para os tipos de exercício suportados; manter a revisão humana obrigatória para problemas que não possam ser verificados deterministicamente.
+3. Criar uma API/interface de revisão para professores aprovarem, editarem ou rejeitarem rascunhos em lote.
+4. Confirmar com cada escola qual dos temas opcionais de Matemática A deve ser incluído antes de gerar esse conteúdo.
 5. Reavaliar o acesso aos robots.txt do arquivo S3 da EduQA e do Estudo Autónomo; não consultar recursos enquanto as regras não puderem ser confirmadas.
-6. Verificar os termos e as licenças de RTP Ensina, NAU, PNL2027, Pordata e Eurostat antes de decidir se algum deles pode fornecer documentos reutilizáveis; páginas públicas, por si só, só permitem guardar referências.
-7. Quando o arquivo EduQA ficar acessível, confirmar no índice como cada PDF declara a licença aberta. O parser só aceita licença explícita ligada ao PDF ou ao respetivo cartão; sem prova, não transfere o ficheiro.
+6. Quando o arquivo EduQA ficar acessível, recolher apenas links e metadados das provas. Confirmar licença por PDF antes de qualquer transferência ou importação.
+7. Verificar os termos e as licenças de RTP Ensina, NAU, PNL2027, Pordata e Eurostat antes de decidir se algum deles pode fornecer documentos reutilizáveis; páginas públicas, por si só, só permitem guardar referências.
 8. Verificar a remoção dos PDFs temporários em execuções reais, tanto após sucesso como após erro, e confirmar que os PDFs sem licença nunca são transferidos.
 9. Implementar OCR para PDFs digitalizados, com Português, depois de validar a extração de PDFs com camada de texto.
 10. Preparar a execução em produção: configurar DATABASE_URL e restantes variáveis no Vercel e decidir onde correr tarefas longas de ingestão, separadas dos pedidos HTTP da API.

@@ -39,7 +39,7 @@ export type CurriculumContentDraft = {
 export type CurriculumObjectiveDraft = {
   code: string | null;
   description: string;
-  pageNumber: number;
+  pageNumber: number | null;
   displayOrder: number;
 };
 
@@ -157,8 +157,13 @@ function parseQuestion(
   }
 
   let options: string[] | null = null;
-  if (record.options !== null) {
+  if (type === "multiple_choice") {
     options = requireStringArray(record.options, `${path}.options`, 8);
+    if (options.length < 2) {
+      throw new Error(`${path}.options tem de conter pelo menos duas opções.`);
+    }
+  } else if (record.options !== null) {
+    throw new Error(`${path}.options tem de ser null para este tipo de pergunta.`);
   }
 
   const correctAnswer = record.correctAnswer;
@@ -244,10 +249,13 @@ function parseObjective(
   value: unknown,
   path: string,
   allowedPageNumbers: Set<number>,
+  allowUnlinkedObjectives: boolean,
 ): CurriculumObjectiveDraft {
   const record = requireRecord(value, path);
   const pageNumber = record.pageNumber;
-  if (
+  if (pageNumber === null && allowUnlinkedObjectives) {
+    // Reference-only curricula do not have extracted PDF page numbers.
+  } else if (
     typeof pageNumber !== "number" ||
     !Number.isInteger(pageNumber) ||
     !allowedPageNumbers.has(pageNumber)
@@ -275,6 +283,7 @@ function parseSubtopic(
   value: unknown,
   path: string,
   allowedPageNumbers: Set<number>,
+  allowUnlinkedObjectives: boolean,
 ): CurriculumSubtopicDraft {
   const record = requireRecord(value, path);
   const objectives = requireArray(
@@ -286,6 +295,7 @@ function parseSubtopic(
       objective,
       `${path}.objectives[${index}]`,
       allowedPageNumbers,
+      allowUnlinkedObjectives,
     ),
   );
   const contents = requireArray(record.contents, `${path}.contents`, 20).map(
@@ -326,6 +336,7 @@ function parseTopic(
   value: unknown,
   path: string,
   allowedPageNumbers: Set<number>,
+  allowUnlinkedObjectives: boolean,
 ): CurriculumTopicDraft {
   const record = requireRecord(value, path);
 
@@ -339,6 +350,7 @@ function parseTopic(
           subtopic,
           `${path}.subtopics[${index}]`,
           allowedPageNumbers,
+          allowUnlinkedObjectives,
         ),
     ),
   };
@@ -348,6 +360,7 @@ function parseTopic(
 export function parseCurriculumBatch(
   jsonText: string,
   allowedPageNumbers: Set<number>,
+  allowUnlinkedObjectives = false,
 ): CurriculumBatchDraft {
   let parsed: unknown;
   try {
@@ -366,7 +379,12 @@ export function parseCurriculumBatch(
     },
     subject: requireString(record.subject, "subject", 150),
     topics: requireArray(record.topics, "topics", 50).map((topic, index) =>
-      parseTopic(topic, `topics[${index}]`, allowedPageNumbers),
+      parseTopic(
+        topic,
+        `topics[${index}]`,
+        allowedPageNumbers,
+        allowUnlinkedObjectives,
+      ),
     ),
   };
 }

@@ -93,6 +93,30 @@ test("não usa Groq quando o erro Gemini não é transitório", async () => {
   assert.equal(groqCalls, 0);
 });
 
+/** Usa o fornecedor seguinte quando a resposta não respeita o esquema JSON. */
+test("usa Groq quando a resposta JSON do fornecedor anterior é inválida", async () => {
+  const calls: string[] = [];
+  const result = await generateJsonWithFallback(
+    [
+      createProvider("Gemini", "gemini-primary", async () => {
+        calls.push("Gemini");
+        return { text: '{"topics":', model: "gemini-primary" };
+      }),
+      createProvider("Groq", "groq-backup", async () => {
+        calls.push("Groq");
+        return { text: '{"topics":[]}', model: "groq-backup" };
+      }),
+    ],
+    request,
+    (text) => {
+      JSON.parse(text);
+    },
+  );
+
+  assert.deepEqual(calls, ["Gemini", "Groq"]);
+  assert.equal(result.provider, "Groq");
+});
+
 /** Confirma fallback para o segundo modelo Gemini após uma resposta 503. */
 test("Gemini tenta o modelo alternativo antes do fornecedor Groq", async () => {
   const requestedModels: string[] = [];

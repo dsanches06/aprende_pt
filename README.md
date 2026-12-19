@@ -41,4 +41,14 @@ npm run import:curriculum-pdf -- <source-id> "<pdf-path>" "<title>" <https-docum
 
 O importador valida a licença suportada, extrai o PDF local e guarda texto por página; não elimina o ficheiro original e não o envia a um modelo nesta etapa. Depois executa `npm run generate:curriculum -- <document-id>`. O Gemini é o fornecedor principal, seguido por um segundo modelo Gemini e pelo Groq apenas em falhas transitórias. O modelo recebe o texto extraído em lotes para criar anos, disciplinas, temas, subtemas, objetivos, explicações e exercícios originais. Tudo fica em estado de rascunho e o trabalho fica em `review_required`; nada é publicado automaticamente. A geração limita o tamanho e número de lotes e recusa documentos já associados a conteúdos, para evitar duplicados.
 
+As Aprendizagens Essenciais de Matemática A do 12.º ano também podem orientar exercícios originais sem importar o PDF. Executa primeiro `npm run discover:dge` para registar a referência oficial e, com o ID do documento encontrado, executa:
+
+```bash
+npm run generate:curriculum-reference -- <document-id>
+```
+
+Este fluxo só aceita o link oficial da DGE para Matemática A do 12.º ano, usa um resumo curricular próprio, não extrai nem envia o PDF e guarda objetivos sem referências de página. Os exercícios ficam em rascunho para revisão. Os temas opcionais de Matemática A não são gerados automaticamente, pois a escola escolhe qual abordar. As provas e exames são mantidos como referências e metadados; não são importados sem autorização adequada.
+
+O link do arquivo oficial EduQA está guardado como referência. O índice S3 ainda não foi consultado porque o respetivo `robots.txt` responde HTTP 403; por isso, ainda não há referências individuais das provas no catálogo.
+
 Para validar o backend, executa `npm test` e `npm run build` dentro da pasta `backend`.

@@ -12,6 +12,7 @@
     "discover:estudo-autonomo": "node --env-file-if-exists=.env --import tsx src/modules/ingestion/discover-estudo-autonomo.ts",
     "import:curriculum-pdf": "node --env-file-if-exists=.env --import tsx src/modules/curriculum/import-curriculum-pdf.ts",
     "generate:curriculum": "node --env-file-if-exists=.env --import tsx src/modules/curriculum/generate-curriculum.ts",
+    "generate:curriculum-reference": "node --env-file-if-exists=.env --import tsx src/modules/curriculum/generate-math-a-12-reference.ts",
     "test": "tsx --test tests/app.test.ts tests/ingestion/dge.connector.test.ts tests/ingestion/eduqa.connector.test.ts tests/ingestion/estudo-autonomo.connector.test.ts tests/ingestion/pdf-processing.test.ts tests/curriculum/ai-fallback.test.ts tests/curriculum/curriculum-draft.test.ts tests/curriculum/curriculum-generation.repository.test.ts tests/curriculum/curriculum-pdf-importer.test.ts tests/curriculum/page-batches.test.ts tests/curriculum/providers.test.ts"
   },
   "dependencies": {
