@@ -8,10 +8,7 @@ import { CurriculumReviewConflictError } from "./curriculum-review.repository.js
 import type { CurriculumReviewRepository } from "./curriculum-review.types.js";
 import { requireTeacher } from "../auth/auth.routes.js";
 import type { AuthRepository } from "../auth/auth.types.js";
-import {
-  isPositiveSafeInteger,
-  parsePositiveId,
-} from "../../utils/validation.js";
+import { isPositiveSafeInteger, parsePositiveId } from "../../utils/validation.js";
 
 /** Dependências injetadas nas rotas de revisão docente. */
 type CurriculumReviewRouteOptions = {

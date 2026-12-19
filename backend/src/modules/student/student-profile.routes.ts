@@ -5,10 +5,7 @@ import type {
   StudentProfileInput,
   StudentProfileRepository,
 } from "./student-profile.types.js";
-import {
-  isPositiveSafeInteger,
-  isRecord,
-} from "../../utils/validation.js";
+import { isPositiveSafeInteger, isRecord } from "../../utils/validation.js";
 
 /** Repositórios necessários para autenticar e persistir o perfil do aluno. */
 type StudentProfileRouteOptions = {
