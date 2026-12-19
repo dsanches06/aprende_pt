@@ -45,6 +45,8 @@ function createTestApp() {
     listPublishedContents: async () => [],
     findPublishedExercise: async () => null,
     submitAttempt: async () => null,
+    listProgress: async () => [],
+    listAttempts: async () => [],
   };
 
   return buildApp({

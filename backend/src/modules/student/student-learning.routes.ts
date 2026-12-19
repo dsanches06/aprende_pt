@@ -93,6 +93,25 @@ const studentLearningRoutes: FastifyPluginAsync<
     },
   );
 
+  app.get(
+    "/api/student/progress",
+    { preHandler },
+    async (request, reply) => {
+      const userId = Number(request.user.sub);
+      const profile = await options.profileRepository.findByUserId(userId);
+      if (!profile) {
+        return profileRequired(reply);
+      }
+
+      return {
+        data: await options.repository.listProgress(
+          userId,
+          profile.schoolYear.id,
+        ),
+      };
+    },
+  );
+
   app.get<{
     Params: { exerciseId: string };
   }>(
@@ -131,6 +150,38 @@ const studentLearningRoutes: FastifyPluginAsync<
       }
 
       return { data: exercise };
+    },
+  );
+
+  app.get<{
+    Params: { exerciseId: string };
+  }>(
+    "/api/student/exercises/:exerciseId/attempts",
+    { preHandler },
+    async (request, reply) => {
+      const exerciseId = parsePositiveId(request.params.exerciseId);
+      if (exerciseId === undefined) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_EXERCISE_ID",
+            message: "O identificador do exercício tem de ser positivo.",
+          },
+        });
+      }
+
+      const userId = Number(request.user.sub);
+      const profile = await options.profileRepository.findByUserId(userId);
+      if (!profile) {
+        return profileRequired(reply);
+      }
+
+      return {
+        data: await options.repository.listAttempts(
+          userId,
+          profile.schoolYear.id,
+          exerciseId,
+        ),
+      };
     },
   );
 

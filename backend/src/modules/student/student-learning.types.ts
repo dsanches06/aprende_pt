@@ -64,6 +64,39 @@ export type StudentAttemptResult = {
   answers: StudentAnswerResult[];
 };
 
+/** Progresso de um subtema do ano escolar do aluno. */
+export type StudentLearningProgress = {
+  subject: string;
+  topic: string;
+  subtopic: string;
+  completionPercentage: number;
+  masteryLevel: "not_started" | "in_progress" | "mastered";
+  lastActivityAt: string | null;
+};
+
+/** Resposta anteriormente guardada para uma tentativa do aluno. */
+export type StudentAttemptAnswerHistory = {
+  questionId: number;
+  answer: string | boolean;
+  correct: boolean | null;
+  scoreAwarded: number;
+  feedback: string | null;
+  answeredAt: string;
+};
+
+/** Tentativa anterior de um exercício pertencente ao próprio aluno. */
+export type StudentAttemptHistory = {
+  assessmentId: number;
+  exerciseId: number;
+  attempt: number;
+  status: "not_started" | "in_progress" | "completed" | "expired";
+  score: number | null;
+  maxScore: number | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  answers: StudentAttemptAnswerHistory[];
+};
+
 /** Falha de validação sem persistir uma tentativa parcial. */
 export class InvalidStudentSubmissionError extends Error {
   constructor(message: string) {
@@ -90,4 +123,15 @@ export interface StudentLearningRepository {
     exerciseId: number,
     answers: StudentAnswerInput[],
   ): Promise<StudentAttemptResult | null>;
+  /** Lista apenas o progresso associado ao aluno e ano escolar indicados. */
+  listProgress(
+    userId: number,
+    schoolYearId: number,
+  ): Promise<StudentLearningProgress[]>;
+  /** Lista as tentativas do aluno para um exercício do seu ano escolar. */
+  listAttempts(
+    userId: number,
+    schoolYearId: number,
+    exerciseId: number,
+  ): Promise<StudentAttemptHistory[]>;
 }

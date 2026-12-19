@@ -70,6 +70,8 @@ const studentLearningRepository: StudentLearningRepository = {
   listPublishedContents: async () => [],
   findPublishedExercise: async () => null,
   submitAttempt: async () => null,
+  listProgress: async () => [],
+  listAttempts: async () => [],
 };
 
 function createTestApp() {

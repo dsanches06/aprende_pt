@@ -1,8 +1,10 @@
 import type { Pool, PoolClient } from "pg";
 import type {
   StudentAnswerResult,
+  StudentAttemptHistory,
   StudentExerciseQuestion,
   StudentLearningContent,
+  StudentLearningProgress,
   StudentLearningRepository,
   StudentQuestionType,
 } from "./student-learning.types.js";
@@ -27,6 +29,46 @@ type LockedExerciseRow = {
   id: number;
   subtopic_id: number;
 };
+
+type LearningProgressRow = Omit<
+  StudentLearningProgress,
+  "completionPercentage" | "lastActivityAt"
+> & {
+  completionPercentage: number | string;
+  lastActivityAt: Date | string | null;
+};
+
+type AssessmentHistoryRow = {
+  assessmentId: number;
+  exerciseId: number;
+  attempt: number;
+  status: StudentAttemptHistory["status"];
+  score: number | string | null;
+  maxScore: number | string | null;
+  startedAt: Date | string | null;
+  completedAt: Date | string | null;
+};
+
+type AnswerHistoryRow = {
+  assessmentId: number;
+  questionId: number;
+  answer: string | boolean;
+  correct: boolean | null;
+  scoreAwarded: number | string;
+  feedback: string | null;
+  answeredAt: Date | string;
+};
+
+function toIsoString(value: Date | string): string;
+function toIsoString(value: Date | string | null): string | null;
+function toIsoString(value: Date | string | null): string | null {
+  if (value === null) {
+    return null;
+  }
+  return value instanceof Date
+    ? value.toISOString()
+    : new Date(value).toISOString();
+}
 
 function isCorrectAnswer(
   question: GradingQuestionRow,
@@ -340,6 +382,90 @@ export function createStudentLearningRepository(
       } finally {
         client.release();
       }
+    },
+
+    async listProgress(userId, schoolYearId) {
+      const result = await pool.query<LearningProgressRow>(
+        `SELECT s.name AS subject, t.name AS topic, st.name AS subtopic,
+                lp.completion_percentage AS "completionPercentage",
+                lp.mastery_level AS "masteryLevel",
+                lp.last_activity_at AS "lastActivityAt"
+         FROM learning_progress AS lp
+         JOIN subtopics AS st ON st.id = lp.subtopic_id
+         JOIN topics AS t ON t.id = st.topic_id
+         JOIN subjects AS s ON s.id = t.subject_id
+         WHERE lp.user_id = $1 AND s.school_year_id = $2
+         ORDER BY s.name, t.display_order, st.display_order`,
+        [userId, schoolYearId],
+      );
+      return result.rows.map((row) => ({
+        ...row,
+        completionPercentage: Number(row.completionPercentage),
+        lastActivityAt: toIsoString(row.lastActivityAt),
+      }));
+    },
+
+    async listAttempts(userId, schoolYearId, exerciseId) {
+      const assessments = await pool.query<AssessmentHistoryRow>(
+        `SELECT a.id AS "assessmentId", a.exercise_id AS "exerciseId",
+                a.attempt, a.status, a.score, a.max_score AS "maxScore",
+                a.started_at AS "startedAt", a.completed_at AS "completedAt"
+         FROM assessments AS a
+         JOIN exercises AS e ON e.id = a.exercise_id
+         JOIN subtopics AS st ON st.id = e.subtopic_id
+         JOIN topics AS t ON t.id = st.topic_id
+         JOIN subjects AS s ON s.id = t.subject_id
+         WHERE a.user_id = $1
+           AND s.school_year_id = $2
+           AND e.id = $3
+         ORDER BY a.attempt DESC
+         LIMIT 50`,
+        [userId, schoolYearId, exerciseId],
+      );
+      if (assessments.rows.length === 0) {
+        return [];
+      }
+
+      const assessmentIds = assessments.rows.map((row) => row.assessmentId);
+      const answers = await pool.query<AnswerHistoryRow>(
+        `SELECT sa.assessment_id AS "assessmentId",
+                sa.question_id AS "questionId", sa.answer, sa.correct,
+                sa.score_awarded AS "scoreAwarded", sa.feedback,
+                sa.answered_at AS "answeredAt"
+         FROM student_answers AS sa
+         JOIN questions AS q ON q.id = sa.question_id
+         WHERE sa.assessment_id = ANY($1::integer[])
+         ORDER BY sa.assessment_id, q.display_order`,
+        [assessmentIds],
+      );
+      const answersByAssessment = new Map<number, AnswerHistoryRow[]>();
+      for (const answer of answers.rows) {
+        const history = answersByAssessment.get(answer.assessmentId) ?? [];
+        history.push(answer);
+        answersByAssessment.set(answer.assessmentId, history);
+      }
+
+      return assessments.rows.map((assessment) => ({
+        assessmentId: assessment.assessmentId,
+        exerciseId: assessment.exerciseId,
+        attempt: assessment.attempt,
+        status: assessment.status,
+        score: assessment.score === null ? null : Number(assessment.score),
+        maxScore:
+          assessment.maxScore === null ? null : Number(assessment.maxScore),
+        startedAt: toIsoString(assessment.startedAt),
+        completedAt: toIsoString(assessment.completedAt),
+        answers: (answersByAssessment.get(assessment.assessmentId) ?? []).map(
+          (answer) => ({
+            questionId: answer.questionId,
+            answer: answer.answer,
+            correct: answer.correct,
+            scoreAwarded: Number(answer.scoreAwarded),
+            feedback: answer.feedback,
+            answeredAt: toIsoString(answer.answeredAt),
+          }),
+        ),
+      }));
     },
   };
 }

@@ -58,6 +58,38 @@ const exercise = {
     },
   ],
 };
+const progress = [
+  {
+    subject: "Matemática A",
+    topic: "Probabilidades",
+    subtopic: "Distribuição binomial",
+    completionPercentage: 50,
+    masteryLevel: "in_progress" as const,
+    lastActivityAt: "2026-12-19T04:30:00.000Z",
+  },
+];
+const attempts = [
+  {
+    assessmentId: 61,
+    exerciseId: 41,
+    attempt: 1,
+    status: "completed" as const,
+    score: 2,
+    maxScore: 2,
+    startedAt: "2026-12-19T04:20:00.000Z",
+    completedAt: "2026-12-19T04:21:00.000Z",
+    answers: [
+      {
+        questionId: 51,
+        answer: "1/2",
+        correct: true,
+        scoreAwarded: 2,
+        feedback: "Resposta correta.",
+        answeredAt: "2026-12-19T04:21:00.000Z",
+      },
+    ],
+  },
+];
 
 async function createTestApp(hasProfile = true) {
   let submitted:
@@ -67,6 +99,10 @@ async function createTestApp(hasProfile = true) {
         exerciseId: number;
         answers: Array<{ questionId: number; answer: string | boolean }>;
       }
+    | undefined;
+  let progressQuery: { userId: number; schoolYearId: number } | undefined;
+  let attemptsQuery:
+    | { userId: number; schoolYearId: number; exerciseId: number }
     | undefined;
   const authRepository: AuthRepository = {
     findByEmail: async () => null,
@@ -112,6 +148,14 @@ async function createTestApp(hasProfile = true) {
         ],
       };
     },
+    listProgress: async (userId, schoolYearId) => {
+      progressQuery = { userId, schoolYearId };
+      return progress;
+    },
+    listAttempts: async (userId, schoolYearId, exerciseId) => {
+      attemptsQuery = { userId, schoolYearId, exerciseId };
+      return attempts;
+    },
   };
   const app = buildApp({
     sources: {
@@ -131,6 +175,8 @@ async function createTestApp(hasProfile = true) {
     studentToken: app.jwt.sign({ sub: String(student.id) }),
     teacherToken: app.jwt.sign({ sub: String(teacher.id) }),
     getSubmitted: () => submitted,
+    getProgressQuery: () => progressQuery,
+    getAttemptsQuery: () => attemptsQuery,
   };
 }
 
@@ -179,6 +225,44 @@ test("submete respostas associadas ao aluno autenticado e ao ano do seu perfil",
     exerciseId: exercise.id,
     answers: [{ questionId: 51, answer: "1/2" }],
   });
+});
+
+test("consulta o progresso do aluno autenticado", async (t) => {
+  const { app, studentToken, getProgressQuery } = await createTestApp();
+  t.after(async () => app.close());
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/api/student/progress",
+    headers: { authorization: `Bearer ${studentToken}` },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json().data, progress);
+  assert.deepEqual(getProgressQuery(), {
+    userId: student.id,
+    schoolYearId: profile.schoolYear.id,
+  });
+});
+
+test("consulta apenas as tentativas do aluno e não expõe respostas corretas", async (t) => {
+  const { app, studentToken, getAttemptsQuery } = await createTestApp();
+  t.after(async () => app.close());
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/api/student/exercises/41/attempts?userId=999",
+    headers: { authorization: `Bearer ${studentToken}` },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json().data, attempts);
+  assert.deepEqual(getAttemptsQuery(), {
+    userId: student.id,
+    schoolYearId: profile.schoolYear.id,
+    exerciseId: exercise.id,
+  });
+  assert.equal(JSON.stringify(response.json()).includes("correctAnswer"), false);
 });
 
 test("exige perfil escolar e impede acesso docente ao conteúdo de aluno", async (t) => {
