@@ -12,15 +12,15 @@ test("gera bcrypt compatível com a autenticação e o seed", async () => {
 });
 
 test("rejeita palavras-passe fora dos limites bcrypt", async () => {
-  await assert.rejects(hashPassword("12345"), /pelo menos 6 caracteres/);
+  await assert.rejects(hashPassword("123"), /pelo menos 4 caracteres/);
   await assert.rejects(
     hashPassword("a".repeat(73)),
     /até 72 bytes UTF-8/,
   );
 });
 
-test("aceita palavras-passe com pelo menos 6 caracteres", async () => {
-  const password = "123456";
+test("aceita palavras-passe com pelo menos 4 caracteres", async () => {
+  const password = "1234";
   const hash = await hashPassword(password);
 
   assert.equal(await bcrypt.compare(password, hash), true);

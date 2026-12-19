@@ -7,20 +7,17 @@ import {
   DEMO_EMAIL_DOMAIN,
   isValidEmailAlias,
 } from './emailAlias'
+import {
+  getPasswordValidity,
+  isAuthFormValid,
+  type AuthFormValues,
+} from './authFormValidation'
 
 /** Modo selecionado no modal de autenticação. */
 export type AuthMode = 'login' | 'register'
 
-/** Campos usados pelos formulários de entrada e registo. */
-type AuthFormState = {
-  name: string
-  emailAlias: string
-  password: string
-  passwordConfirmation: string
-}
-
 /** Campos iniciais do formulário, reiniciados ao abrir ou trocar de modo. */
-const EMPTY_FORM: AuthFormState = {
+const EMPTY_FORM: AuthFormValues = {
   name: '',
   emailAlias: '',
   password: '',
@@ -34,6 +31,7 @@ type EmailAliasFieldProps = {
   onChange: (value: string) => void
   placeholder: string
   autoFocus?: boolean
+  validationState?: boolean | null
 }
 
 /** Propriedades de um campo de texto dos formulários de autenticação. */
@@ -43,10 +41,11 @@ type FormFieldProps = {
   value: string
   onChange: (value: string) => void
   placeholder: string
-  type?: 'text' | 'email' | 'password'
+  type?: 'text' | 'password'
   autoComplete: string
   autoFocus?: boolean
   maxLength?: number
+  validationState?: boolean | null
   showPassword?: boolean
   onTogglePassword?: () => void
 }
@@ -70,11 +69,18 @@ function FormField({
   autoComplete,
   autoFocus = false,
   maxLength,
+  validationState = null,
   showPassword = false,
   onTogglePassword,
 }: FormFieldProps) {
   const isPassword = type === 'password'
   const inputType = isPassword && showPassword ? 'text' : type
+  const validationClasses =
+    validationState === null
+      ? 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'
+      : validationState
+        ? 'border-2 border-blue-600 focus:border-blue-700 focus:ring-blue-500/20'
+        : 'border-2 border-red-500 focus:border-red-600 focus:ring-red-500/20'
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -88,7 +94,8 @@ function FormField({
         <input
           autoComplete={autoComplete}
           autoFocus={autoFocus}
-          className={`h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 ${
+          aria-invalid={validationState === false}
+          className={`h-10 w-full rounded-lg border bg-slate-50 px-3 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-2 ${validationClasses} ${
             isPassword ? 'pr-10' : ''
           }`}
           id={id}
@@ -127,8 +134,15 @@ function EmailAliasField({
   onChange,
   placeholder,
   autoFocus = false,
+  validationState = null,
 }: EmailAliasFieldProps) {
   const domainId = `${id}-domain`
+  const validationClasses =
+    validationState === null
+      ? 'border-slate-200 focus-within:border-blue-500 focus-within:ring-blue-100'
+      : validationState
+        ? 'border-2 border-blue-600 focus-within:border-blue-700 focus-within:ring-blue-500/20'
+        : 'border-2 border-red-500 focus-within:border-red-600 focus-within:ring-red-500/20'
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -138,9 +152,12 @@ function EmailAliasField({
       >
         {label}
       </label>
-      <div className="flex h-10 min-w-0 items-center rounded-lg border border-slate-200 bg-slate-50 transition focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100">
+      <div
+        className={`flex h-10 min-w-0 items-center rounded-lg border bg-slate-50 transition focus-within:bg-white focus-within:ring-2 ${validationClasses}`}
+      >
         <input
           aria-describedby={domainId}
+          aria-invalid={validationState === false}
           autoCapitalize="none"
           autoComplete="username"
           autoFocus={autoFocus}
@@ -170,34 +187,6 @@ function EmailAliasField({
   )
 }
 
-/** Valida os campos de forma alinhada com os limites da rota de autenticação. */
-function validateForm(mode: AuthMode, form: AuthFormState): string | null {
-  if (!isValidEmailAlias(form.emailAlias)) {
-    return 'Indica um alias válido para o email.'
-  }
-
-  if (form.password.length === 0) {
-    return 'Indica a palavra-passe.'
-  }
-  if (mode === 'register' && form.password.length < 6) {
-    return 'A palavra-passe deve ter pelo menos 6 caracteres.'
-  }
-  if (new TextEncoder().encode(form.password).length > 72) {
-    return 'A palavra-passe tem de ter até 72 bytes UTF-8.'
-  }
-
-  if (mode === 'login') return null
-
-  if (form.name.trim().length === 0 || form.name.trim().length > 200) {
-    return 'Indica o teu nome (até 200 caracteres).'
-  }
-  if (form.password !== form.passwordConfirmation) {
-    return 'As palavras-passe não coincidem.'
-  }
-
-  return null
-}
-
 /** Apresenta o modal de login ou registo, conforme o modo escolhido. */
 function AuthModal({
   mode,
@@ -206,11 +195,27 @@ function AuthModal({
   onAuthenticated,
 }: AuthModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const [form, setForm] = useState<AuthFormState>({ ...EMPTY_FORM })
+  const [form, setForm] = useState<AuthFormValues>({ ...EMPTY_FORM })
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const isRegistering = mode === 'register'
+  const canSubmit = isAuthFormValid(mode, form)
+  const nameValidity =
+    form.name.length === 0
+      ? null
+      : form.name.trim().length > 0 && form.name.trim().length <= 200
+  const emailAliasValidity =
+    form.emailAlias.length === 0
+      ? null
+      : isValidEmailAlias(form.emailAlias)
+  const passwordValidity = getPasswordValidity(form.password)
+  const passwordsMatch =
+    passwordValidity === true &&
+    form.passwordConfirmation.length > 0 &&
+    form.password === form.passwordConfirmation
+  const confirmationValidity =
+    form.passwordConfirmation.length === 0 ? null : passwordsMatch
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -220,18 +225,14 @@ function AuthModal({
   }, [])
 
   /** Atualiza apenas o campo controlado que recebeu nova entrada. */
-  function updateField(field: keyof AuthFormState, value: string) {
+  function updateField(field: keyof AuthFormValues, value: string) {
     setForm((currentForm) => ({ ...currentForm, [field]: value }))
   }
 
   /** Envia credenciais e comunica a sessão criada ao contexto da aplicação. */
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const validationError = validateForm(mode, form)
-    if (validationError) {
-      setErrorMessage(validationError)
-      return
-    }
+    if (!canSubmit) return
 
     setErrorMessage(null)
     setIsSubmitting(true)
@@ -304,6 +305,7 @@ function AuthModal({
                 maxLength={200}
                 onChange={(value) => updateField('name', value)}
                 placeholder="O teu nome"
+                validationState={nameValidity}
                 value={form.name}
               />
               <EmailAliasField
@@ -311,6 +313,7 @@ function AuthModal({
                 label="Email *"
                 onChange={(value) => updateField('emailAlias', value)}
                 placeholder="nome de utilizador"
+                validationState={emailAliasValidity}
                 value={form.emailAlias}
               />
               <div className="flex flex-col gap-4">
@@ -320,24 +323,30 @@ function AuthModal({
                   label="Palavra-passe *"
                   onChange={(value) => updateField('password', value)}
                   onTogglePassword={() => setShowPassword((visible) => !visible)}
-                  placeholder="Mínimo de 6 caracteres"
+                  placeholder="Mínimo de 4 caracteres"
                   showPassword={showPassword}
                   type="password"
+                  validationState={passwordValidity}
                   value={form.password}
                 />
-                <FormField
-                  autoComplete="new-password"
-                  id="register-password-confirmation"
-                  label="Confirmar palavra-passe *"
-                  onChange={(value) =>
-                    updateField('passwordConfirmation', value)
-                  }
-                  onTogglePassword={() => setShowPassword((visible) => !visible)}
-                  placeholder="Repete a palavra-passe"
-                  showPassword={showPassword}
-                  type="password"
-                  value={form.passwordConfirmation}
-                />
+                <div className="flex flex-col gap-1.5">
+                  <FormField
+                    autoComplete="new-password"
+                    id="register-password-confirmation"
+                    label="Confirmar palavra-passe *"
+                    onChange={(value) =>
+                      updateField('passwordConfirmation', value)
+                    }
+                    onTogglePassword={() =>
+                      setShowPassword((visible) => !visible)
+                    }
+                    placeholder="Repete a palavra-passe"
+                    showPassword={showPassword}
+                    type="password"
+                    validationState={confirmationValidity}
+                    value={form.passwordConfirmation}
+                  />
+                </div>
               </div>
             </>
           ) : (
@@ -348,6 +357,7 @@ function AuthModal({
                 label="Email"
                 onChange={(value) => updateField('emailAlias', value)}
                 placeholder="nome de utilizador"
+                validationState={emailAliasValidity}
                 value={form.emailAlias}
               />
               <FormField
@@ -359,6 +369,7 @@ function AuthModal({
                 placeholder="A tua palavra-passe"
                 showPassword={showPassword}
                 type="password"
+                validationState={passwordValidity}
                 value={form.password}
               />
             </>
@@ -374,8 +385,8 @@ function AuthModal({
           )}
 
           <button
-            className="min-h-10 w-full cursor-pointer rounded-xl border border-blue-600 bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:border-blue-700 hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-wait disabled:opacity-60"
-            disabled={isSubmitting}
+            className="min-h-10 w-full cursor-pointer rounded-xl border border-blue-600 bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:border-blue-700 hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300 disabled:text-slate-500 disabled:hover:border-slate-300 disabled:hover:bg-slate-300"
+            disabled={!canSubmit || isSubmitting}
             type="submit"
           >
             {isSubmitting

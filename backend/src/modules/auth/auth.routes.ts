@@ -117,14 +117,14 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
         normalizedEmail.length > 255 ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
         typeof password !== "string" ||
-        password.length < 6 ||
+        password.length < 4 ||
         Buffer.byteLength(password, "utf8") > 72
       ) {
         return reply.code(400).send({
           error: {
             code: "INVALID_REGISTRATION_FORMAT",
             message:
-              "Indica nome, email válido e palavra-passe com pelo menos 6 caracteres e até 72 bytes UTF-8.",
+              "Indica nome, email válido e palavra-passe com pelo menos 4 caracteres e até 72 bytes UTF-8.",
           },
         });
       }

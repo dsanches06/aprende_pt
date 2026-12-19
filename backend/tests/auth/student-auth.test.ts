@@ -72,7 +72,7 @@ test("regista aluno, inicia sessão e devolve dados públicos", async (t) => {
     payload: {
       name: "  Ana Silva  ",
       email: "  ANA@example.pt ",
-      password: "123456",
+      password: "1234",
       userType: "teacher",
     },
   });
@@ -98,7 +98,7 @@ test("regista aluno, inicia sessão e devolve dados públicos", async (t) => {
   const login = await app.inject({
     method: "POST",
     url: "/api/auth/login",
-    payload: { email: "ana@example.pt", password: "123456" },
+    payload: { email: "ana@example.pt", password: "1234" },
   });
   assert.equal(login.statusCode, 200);
   assert.equal(login.json().data.user.userType, "student");
@@ -141,7 +141,7 @@ test("rejeita registos com dados inválidos ou palavra-passe curta", async (t) =
     payload: {
       name: "Ana Silva",
       email: "ana@example.pt",
-      password: "12345",
+      password: "123",
     },
   });
 
