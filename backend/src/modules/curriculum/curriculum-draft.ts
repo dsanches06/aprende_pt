@@ -1,3 +1,5 @@
+import { validateArithmeticAnswerConsistency } from "./math-answer-validator.js";
+
 /** Dificuldade aceite para conteúdos e exercícios em rascunho. */
 export type CurriculumDifficulty = "easy" | "medium" | "hard";
 
@@ -182,6 +184,15 @@ function parseQuestion(
     throw new Error(`${path}.correctAnswer tem de ser texto.`);
   }
 
+  if (options) {
+    const normalizedOptions = options.map((option) =>
+      option.normalize("NFC").trim().toLocaleLowerCase("pt-PT"),
+    );
+    if (new Set(normalizedOptions).size !== normalizedOptions.length) {
+      throw new Error(`${path}.options não pode conter opções duplicadas.`);
+    }
+  }
+
   if (
     typeof record.score !== "number" ||
     !Number.isFinite(record.score) ||
@@ -191,7 +202,7 @@ function parseQuestion(
     throw new Error(`${path}.score tem de estar entre 0 e 100.`);
   }
 
-  return {
+  const question: CurriculumQuestionDraft = {
     prompt: requireString(record.prompt, `${path}.prompt`),
     type,
     options,
@@ -202,6 +213,8 @@ function parseQuestion(
     ),
     score: record.score,
   };
+  validateArithmeticAnswerConsistency(question, path);
+  return question;
 }
 
 /** Valida um exercício e todas as respetivas perguntas. */

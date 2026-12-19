@@ -131,3 +131,38 @@ test("valida opções de acordo com o tipo de pergunta", () => {
     /options tem de ser null para este tipo/,
   );
 });
+
+/** Rejeita opções repetidas que tornariam uma pergunta ambígua. */
+test("rejeita opções de escolha múltipla duplicadas", () => {
+  const invalidDraft = structuredClone(validDraft);
+  const question =
+    invalidDraft.topics[0].subtopics[0].contents[0].exercises[0].questions[0];
+  question.options = ["1/2", "1/2"];
+
+  assert.throws(
+    () => parseCurriculumBatch(JSON.stringify(invalidDraft), new Set([2])),
+    /options não pode conter opções duplicadas/,
+  );
+});
+
+/** Confere cálculos numéricos explícitos entre a explicação e a resposta. */
+test("valida resposta numérica contra a conta final da explicação", () => {
+  const draft = structuredClone(validDraft);
+  const question =
+    draft.topics[0].subtopics[0].contents[0].exercises[0].questions[0];
+  question.type = "free_response";
+  question.options = null;
+  question.correctAnswer = "2,5";
+  question.explanationAnswer =
+    "E(X)=0×0,2+2×0,5+5×0,3=2,5.";
+
+  assert.doesNotThrow(() =>
+    parseCurriculumBatch(JSON.stringify(draft), new Set([2])),
+  );
+
+  question.correctAnswer = "2,4";
+  assert.throws(
+    () => parseCurriculumBatch(JSON.stringify(draft), new Set([2])),
+    /não coincide com o cálculo numérico explícito/,
+  );
+});
