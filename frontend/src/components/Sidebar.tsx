@@ -1,30 +1,17 @@
-import {
-  BarChart3,
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardCheck,
-  FileText,
-  House,
-  Info,
-  LayoutDashboard,
-} from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import logo from '../assets/logo.png'
-
-const menuItems = [
-  { label: 'Início', to: '/', Icon: House },
-  { label: 'Dashboard', Icon: LayoutDashboard },
-  { label: 'Plano de Estudo', Icon: BookOpen },
-  { label: 'Exercícios', Icon: ClipboardCheck },
-  { label: 'Resultados', Icon: BarChart3 },
-  { label: 'Relatórios', Icon: FileText },
-  { label: 'Sobre', to: '/sobre', Icon: Info },
-]
+import { useAuth } from '../context/useAuth'
+import { getSidebarMenuItems } from './sidebarMenuItems'
 
 function Sidebar() {
   const [collapsed, setCollapsed] = useState(false)
+  const { session } = useAuth()
+  const isTeacher = session?.user.userType === 'teacher'
+  const menuItems = getSidebarMenuItems(session?.user.userType ?? null)
+  const activeItemClass = 'bg-[#0055CC]/10 text-[#0055CC]'
+  const inactiveItemClass = 'text-blue-950 hover:bg-[#0055CC]/10 hover:text-[#0055CC]'
 
   return (
     <aside
@@ -78,7 +65,7 @@ function Sidebar() {
         id="primary-navigation"
       >
         <ul className="space-y-1 text-[10px] font-medium sm:text-xs">
-          {menuItems.map(({ label, to, Icon }) => (
+          {menuItems.map(({ label, to, Icon, selected }) => (
             <li key={label}>
               {to ? (
                 <NavLink
@@ -89,9 +76,9 @@ function Sidebar() {
                       collapsed
                         ? 'w-full justify-center px-0'
                         : 'gap-1.5 pl-3 pr-1.5 sm:gap-2 sm:pl-3.5 sm:pr-2',
-                      isActive
-                        ? 'bg-[#0055CC]/10 text-[#0055CC]'
-                        : 'text-blue-950 hover:bg-[#0055CC]/10 hover:text-[#0055CC]',
+                      (isActive && !isTeacher) || selected
+                        ? activeItemClass
+                        : inactiveItemClass,
                     ].join(' ')
                   }
                   end={to === '/'}
@@ -105,11 +92,13 @@ function Sidebar() {
               ) : (
                 <span
                   aria-disabled="true"
-                  className={`flex min-h-9 items-center rounded-lg text-blue-950 ${
+                  className={[
+                    'flex min-h-9 items-center rounded-lg',
                     collapsed
                       ? 'w-full justify-center px-0'
-                      : 'gap-1.5 pl-3 pr-1.5 sm:gap-2 sm:pl-3.5 sm:pr-2'
-                  }`}
+                      : 'gap-1.5 pl-3 pr-1.5 sm:gap-2 sm:pl-3.5 sm:pr-2',
+                    selected ? activeItemClass : inactiveItemClass,
+                  ].join(' ')}
                   title={collapsed ? label : undefined}
                 >
                   <Icon aria-hidden="true" className="shrink-0" size={14} />

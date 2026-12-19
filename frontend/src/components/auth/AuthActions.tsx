@@ -16,21 +16,21 @@ function AuthActions({ onOpenAuth }: AuthActionsProps) {
       {isRestoringSession ? (
         <span
           aria-live="polite"
-          className="min-h-9 rounded-full border border-blue-100 bg-white/80 px-3 py-2 text-xs font-medium text-blue-800"
+          className="inline-flex h-7 items-center rounded-full border border-blue-100 bg-white/80 px-3 text-xs font-medium text-blue-800"
         >
           A validar sessão...
         </span>
       ) : session ? (
         <>
           <span
-            className="inline-flex min-h-9 max-w-40 items-center gap-2 truncate rounded-full border border-blue-100 bg-white/80 px-3 py-2 text-xs font-semibold text-blue-950 sm:max-w-56"
+            className="inline-flex h-7 max-w-40 items-center gap-2 truncate rounded-full border border-blue-100 bg-white/80 px-3 text-xs font-semibold text-blue-950 sm:max-w-56"
             title={session.user.name}
           >
             <UserRound aria-hidden="true" className="shrink-0 text-blue-700" size={15} />
             <span className="truncate">{session.user.name}</span>
           </span>
           <button
-            className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-full border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-800 transition-colors hover:border-blue-400 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            className="inline-flex h-7 cursor-pointer items-center justify-center gap-2 rounded-full border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-800 transition-colors hover:border-blue-400 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             onClick={signOut}
             type="button"
           >

@@ -1,6 +1,12 @@
 import { Eye, EyeOff, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { authService, type AuthSession } from '../../services/authService'
+import {
+  acceptEmailAliasInput,
+  buildDemoEmailAddress,
+  DEMO_EMAIL_DOMAIN,
+  isValidEmailAlias,
+} from './emailAlias'
 
 /** Modo selecionado no modal de autenticação. */
 export type AuthMode = 'login' | 'register'
@@ -8,7 +14,7 @@ export type AuthMode = 'login' | 'register'
 /** Campos usados pelos formulários de entrada e registo. */
 type AuthFormState = {
   name: string
-  email: string
+  emailAlias: string
   password: string
   passwordConfirmation: string
 }
@@ -16,9 +22,18 @@ type AuthFormState = {
 /** Campos iniciais do formulário, reiniciados ao abrir ou trocar de modo. */
 const EMPTY_FORM: AuthFormState = {
   name: '',
-  email: '',
+  emailAlias: '',
   password: '',
   passwordConfirmation: '',
+}
+
+type EmailAliasFieldProps = {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  autoFocus?: boolean
 }
 
 /** Propriedades de um campo de texto dos formulários de autenticação. */
@@ -105,11 +120,60 @@ function FormField({
   )
 }
 
+function EmailAliasField({
+  id,
+  label,
+  value,
+  onChange,
+  placeholder,
+  autoFocus = false,
+}: EmailAliasFieldProps) {
+  const domainId = `${id}-domain`
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label
+        className="text-[11px] font-semibold uppercase tracking-wide text-slate-600"
+        htmlFor={id}
+      >
+        {label}
+      </label>
+      <div className="flex h-10 min-w-0 items-center rounded-lg border border-slate-200 bg-slate-50 transition focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100">
+        <input
+          aria-describedby={domainId}
+          autoCapitalize="none"
+          autoComplete="username"
+          autoFocus={autoFocus}
+          className="h-full min-w-0 flex-1 rounded-l-lg bg-transparent px-3 text-sm text-slate-900 outline-none"
+          id={id}
+          maxLength={64}
+          name="username"
+          onChange={(event) => {
+            const alias = acceptEmailAliasInput(event.target.value)
+            if (alias !== null) onChange(alias)
+          }}
+          placeholder={placeholder}
+          required
+          autoCorrect="off"
+          spellCheck={false}
+          type="text"
+          value={value}
+        />
+        <span
+          className="shrink-0 pr-2 text-sm text-blue-700"
+          id={domainId}
+        >
+          @{DEMO_EMAIL_DOMAIN}
+        </span>
+      </div>
+    </div>
+  )
+}
+
 /** Valida os campos de forma alinhada com os limites da rota de autenticação. */
 function validateForm(mode: AuthMode, form: AuthFormState): string | null {
-  const email = form.email.trim()
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) {
-    return 'Indica um endereço de email válido.'
+  if (!isValidEmailAlias(form.emailAlias)) {
+    return 'Indica um alias válido para o email.'
   }
 
   if (form.password.length === 0) {
@@ -175,10 +239,13 @@ function AuthModal({
       const session = isRegistering
         ? await authService.registerStudent({
             name: form.name.trim(),
-            email: form.email.trim(),
+            email: buildDemoEmailAddress(form.emailAlias),
             password: form.password,
           })
-        : await authService.login(form.email.trim(), form.password)
+        : await authService.login(
+            buildDemoEmailAddress(form.emailAlias),
+            form.password,
+          )
 
       onAuthenticated(session)
       onClose()
@@ -239,15 +306,12 @@ function AuthModal({
                 placeholder="O teu nome"
                 value={form.name}
               />
-              <FormField
-                autoComplete="email"
+              <EmailAliasField
                 id="register-email"
                 label="Email *"
-                maxLength={255}
-                onChange={(value) => updateField('email', value)}
-                placeholder="nome@exemplo.pt"
-                type="email"
-                value={form.email}
+                onChange={(value) => updateField('emailAlias', value)}
+                placeholder="nome de utilizador"
+                value={form.emailAlias}
               />
               <div className="flex flex-col gap-4">
                 <FormField
@@ -278,16 +342,13 @@ function AuthModal({
             </>
           ) : (
             <>
-              <FormField
-                autoComplete="email"
+              <EmailAliasField
                 autoFocus
                 id="login-email"
                 label="Email"
-                maxLength={255}
-                onChange={(value) => updateField('email', value)}
-                placeholder="nome@exemplo.pt"
-                type="email"
-                value={form.email}
+                onChange={(value) => updateField('emailAlias', value)}
+                placeholder="nome de utilizador"
+                value={form.emailAlias}
               />
               <FormField
                 autoComplete="current-password"

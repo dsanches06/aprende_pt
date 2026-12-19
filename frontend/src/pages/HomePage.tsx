@@ -24,7 +24,7 @@ function HomePage() {
         />
 
         <div className="mx-auto flex w-[calc(100%_-_2rem)] max-w-[1160px] flex-wrap items-center justify-between gap-3 pt-4 sm:w-[calc(100%_-_3rem)] sm:pt-5">
-          <p className="inline-flex rounded-full border border-blue-100 bg-white/80 px-3 py-1 text-xs font-semibold text-blue-800">
+          <p className="inline-flex h-7 items-center rounded-full border border-blue-100 bg-white/80 px-3 text-xs font-semibold text-blue-800">
             Aprendizagem personalizada com Inteligência Artificial
           </p>
           <AuthActions onOpenAuth={setAuthMode} />
