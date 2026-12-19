@@ -188,20 +188,28 @@ function QuestionReviewSkeleton() {
           </div>
         </header>
         <div className="grid min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-          <div className="col-start-1 row-start-1">
-            <p className="mb-1.5 text-sm font-bold text-[#102d5f]">
-              Enunciado da Questão
-            </p>
-            <div className="space-y-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3">
+          <div className="col-start-1 row-start-1 space-y-3">
+            <article>
+              <p className="mb-3 text-sm font-bold text-[#102d5f]">
+                Enunciado da Questão
+              </p>
+              <div className="space-y-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3">
+                <Skeleton className="block h-4 w-full rounded-sm" />
+                <Skeleton className="block h-4 w-4/5 rounded-sm" />
+                <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
+                  <Skeleton className="mt-0.5 block h-4 w-4 shrink-0 rounded-full" />
+                  <span className="min-w-0 flex-1 space-y-1">
+                    <Skeleton className="block h-3 w-36 max-w-full rounded-sm" />
+                    <Skeleton className="block h-3 w-3/4 rounded-sm" />
+                  </span>
+                </div>
+              </div>
+            </article>
+            <article className="rounded-xl border border-violet-100 bg-violet-50/60 p-3">
+              <Skeleton className="mb-1.5 block h-4 w-36 max-w-full rounded-sm" />
               <Skeleton className="block h-4 w-full rounded-sm" />
-              <Skeleton className="block h-4 w-4/5 rounded-sm" />
-              {Array.from({ length: 4 }, (_, index) => (
-                <Skeleton
-                  className="block h-8 w-full rounded-lg"
-                  key={`option-skeleton-${index}`}
-                />
-              ))}
-            </div>
+              <Skeleton className="mt-1.5 block h-4 w-4/5 rounded-sm" />
+            </article>
           </div>
         </div>
       </section>
@@ -342,6 +350,7 @@ function QuestionReviewPanel({
     adjustments_required: 'bg-amber-100 text-amber-800',
     rejected: 'bg-red-100 text-red-800',
   }[question.reviewStatus]
+  const correctAnswer = formatAnswer(question.correctAnswer)
 
   async function saveAssessment() {
     if (!selectedStatus) return
@@ -446,44 +455,38 @@ function QuestionReviewPanel({
         >
           <div className="space-y-3">
             <article>
-              <h3 className="mb-1.5 text-sm font-bold text-[#102d5f]">
+              <h3 className="mb-3 text-sm font-bold text-[#102d5f]">
                 Enunciado da Questão
               </h3>
               <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3">
                 <p className="whitespace-pre-wrap text-sm leading-6 text-blue-950">
                   {question.prompt}
                 </p>
-                {question.options && question.options.length > 0 && (
-                  <ol className="mt-3 space-y-1.5">
-                    {question.options.map((option, index) => {
-                      const correctAnswer = formatAnswer(question.correctAnswer)
-                      const isCorrect = option === correctAnswer
-                      return (
-                        <li
-                          className={`flex items-start gap-2 rounded-lg border px-3 py-1.5 text-sm ${
-                            isCorrect
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
-                              : 'border-blue-100 bg-white text-blue-950'
-                          }`}
-                          key={`${question.id}-${index}`}
-                        >
-                          <span className="font-semibold">
-                            {String.fromCharCode(65 + index)}.
-                          </span>
-                          <span className="flex-1">{option}</span>
-                          {isCorrect && (
-                            <CheckCircle2
-                              aria-label="Resposta correta"
-                              className="shrink-0 text-emerald-700"
-                              size={16}
-                            />
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ol>
-                )}
+                <div className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-950">
+                  <CheckCircle2
+                    aria-hidden="true"
+                    className="mt-0.5 shrink-0 text-emerald-700"
+                    size={16}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">
+                      Resposta correta indicada pela IA
+                    </p>
+                    <p className="mt-0.5 whitespace-pre-wrap">
+                      {correctAnswer}
+                    </p>
+                  </div>
+                </div>
               </div>
+            </article>
+            <article className="rounded-xl border border-violet-100 bg-violet-50/60 p-3">
+              <h3 className="mb-1.5 text-sm font-semibold text-violet-950">
+                Explicação associada
+              </h3>
+              <p className="whitespace-pre-wrap text-sm leading-6 text-blue-950/85">
+                {question.explanationAnswer ||
+                  'Não existe explicação registada para esta pergunta.'}
+              </p>
             </article>
           </div>
         </div>
