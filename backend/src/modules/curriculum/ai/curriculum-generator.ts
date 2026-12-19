@@ -9,11 +9,8 @@ import { generateJsonWithFallback } from "./fallback.js";
 import type { GeneratedBatch } from "./fallback.js";
 import type { CurriculumPageBatch, CurriculumTextPage } from "./page-batches.js";
 import { createCurriculumPageBatches } from "./page-batches.js";
-
-/** Limita uma chave de tema ou subtema para agrupar variações superficiais. */
-function normalizeName(value: string): string {
-  return value.normalize("NFC").trim().toLocaleLowerCase("pt-PT");
-}
+import { PT_PT_LOCALE } from "../../../utils/constants.js";
+import { normalizeTextForComparison } from "../../../utils/strings.js";
 
 /** Prompt que pede conteúdo original e devolve JSON limitado ao contrato esperado. */
 function createCurriculumRequest(
@@ -40,7 +37,7 @@ function createCurriculumRequest(
   return {
     systemPrompt: [
       "És um assistente pedagógico para o currículo escolar português.",
-      "Escreve em português europeu (pt-PT), com vocabulário e ortografia de Portugal.",
+      `Escreve em português europeu (${PT_PT_LOCALE}), com vocabulário e ortografia de Portugal.`,
       "Usa o texto fornecido apenas para identificar ano escolar, disciplina, temas, subtemas e objetivos curriculares.",
       "Escreve explicações, exemplos e exercícios originais; não copies frases longas, exercícios ou soluções do documento.",
       "Confirma que cada resposta correta resolve a pergunta e que cada pergunta de escolha múltipla tem exatamente uma opção correta.",
@@ -131,11 +128,12 @@ function mergeBatch(
   }
 
   if (
-    normalizeName(target.schoolYear.name) !==
-      normalizeName(incoming.schoolYear.name) ||
-    normalizeName(target.schoolYear.level) !==
-      normalizeName(incoming.schoolYear.level) ||
-    normalizeName(target.subject) !== normalizeName(incoming.subject)
+    normalizeTextForComparison(target.schoolYear.name) !==
+      normalizeTextForComparison(incoming.schoolYear.name) ||
+    normalizeTextForComparison(target.schoolYear.level) !==
+      normalizeTextForComparison(incoming.schoolYear.level) ||
+    normalizeTextForComparison(target.subject) !==
+      normalizeTextForComparison(incoming.subject)
   ) {
     throw new Error(
       "O documento contém mais de um ano escolar ou disciplina; divide-o antes de gerar os rascunhos.",
@@ -145,7 +143,9 @@ function mergeBatch(
   /** Temas recebidos para acrescentar ou combinar com o rascunho existente. */
   for (const incomingTopic of incoming.topics) {
     let targetTopic = target.topics.find(
-      (topic) => normalizeName(topic.name) === normalizeName(incomingTopic.name),
+      (topic) =>
+        normalizeTextForComparison(topic.name) ===
+        normalizeTextForComparison(incomingTopic.name),
     );
     if (!targetTopic) {
       target.topics.push(structuredClone(incomingTopic));
@@ -167,7 +167,8 @@ function mergeTopic(
   for (const incomingSubtopic of incoming.subtopics) {
     let targetSubtopic = target.subtopics.find(
       (subtopic) =>
-        normalizeName(subtopic.name) === normalizeName(incomingSubtopic.name),
+        normalizeTextForComparison(subtopic.name) ===
+        normalizeTextForComparison(incomingSubtopic.name),
     );
     if (!targetSubtopic) {
       target.subtopics.push(structuredClone(incomingSubtopic));
@@ -177,13 +178,17 @@ function mergeTopic(
     /** Chaves normalizadas para evitar repetir objetivos curriculares. */
     const objectiveKeys = new Set(
       targetSubtopic.objectives.map((objective) =>
-        normalizeName(`${objective.code ?? ""}|${objective.description}`),
+        normalizeTextForComparison(
+          `${objective.code ?? ""}|${objective.description}`,
+        ),
       ),
     );
     /** Objetivos novos do subtema recebido. */
     for (const objective of incomingSubtopic.objectives) {
       /** Chave normalizada usada para comparar objetivos equivalentes. */
-      const key = normalizeName(`${objective.code ?? ""}|${objective.description}`);
+      const key = normalizeTextForComparison(
+        `${objective.code ?? ""}|${objective.description}`,
+      );
       if (!objectiveKeys.has(key)) {
         targetSubtopic.objectives.push(objective);
         objectiveKeys.add(key);
@@ -192,13 +197,15 @@ function mergeTopic(
 
     /** Títulos existentes usados para evitar conteúdos duplicados. */
     const contentTitles = new Set(
-      targetSubtopic.contents.map((content) => normalizeName(content.title)),
+      targetSubtopic.contents.map((content) =>
+        normalizeTextForComparison(content.title),
+      ),
     );
     /** Conteúdos do subtema recebido que ainda não existem no rascunho. */
     for (const content of incomingSubtopic.contents) {
-      if (!contentTitles.has(normalizeName(content.title))) {
+      if (!contentTitles.has(normalizeTextForComparison(content.title))) {
         targetSubtopic.contents.push(content);
-        contentTitles.add(normalizeName(content.title));
+        contentTitles.add(normalizeTextForComparison(content.title));
       }
     }
   }

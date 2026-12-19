@@ -11,6 +11,7 @@ import studentProfileRoutes from "./modules/student/student-profile.routes.js";
 import type { StudentProfileRepository } from "./modules/student/student-profile.types.js";
 import studentLearningRoutes from "./modules/student/student-learning.routes.js";
 import type { StudentLearningRepository } from "./modules/student/student-learning.types.js";
+import { DEFAULT_FRONTEND_ORIGIN } from "./utils/constants.js";
 
 /** Opções de criação da aplicação e dependências necessárias às rotas. */
 type BuildAppOptions = {
@@ -29,7 +30,7 @@ export function buildApp(options: BuildAppOptions) {
   /** Instância Fastify configurada com plugins e rotas da aplicação. */
   const app = Fastify({ logger: options.logger ?? false });
   app.register(cors, {
-    origin: options.frontendOrigin ?? "http://localhost:5173",
+    origin: options.frontendOrigin ?? DEFAULT_FRONTEND_ORIGIN,
   });
   app.register(jwt, { secret: options.jwtSecret });
 

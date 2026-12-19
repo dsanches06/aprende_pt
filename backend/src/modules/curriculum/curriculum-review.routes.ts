@@ -8,19 +8,16 @@ import { CurriculumReviewConflictError } from "./curriculum-review.repository.js
 import type { CurriculumReviewRepository } from "./curriculum-review.types.js";
 import { requireTeacher } from "../auth/auth.routes.js";
 import type { AuthRepository } from "../auth/auth.types.js";
+import {
+  isPositiveSafeInteger,
+  parsePositiveId,
+} from "../../utils/validation.js";
 
 /** Dependências injetadas nas rotas de revisão docente. */
 type CurriculumReviewRouteOptions = {
   authRepository: AuthRepository;
   repository: CurriculumReviewRepository;
 };
-
-/** Converte parâmetros de rota em IDs positivos válidos. */
-function parsePositiveId(value: string): number | undefined {
-  /** Valor numérico convertido a partir do parâmetro recebido. */
-  const id = Number(value);
-  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
-}
 
 /** Rotas autenticadas de consulta e decisão sobre rascunhos curriculares. */
 const curriculumReviewRoutes: FastifyPluginAsync<
@@ -203,9 +200,7 @@ const curriculumReviewRoutes: FastifyPluginAsync<
         !Array.isArray(contentIds) ||
         contentIds.length === 0 ||
         contentIds.length > 50 ||
-        !contentIds.every(
-          (id) => typeof id === "number" && Number.isSafeInteger(id) && id > 0,
-        ) ||
+        !contentIds.every(isPositiveSafeInteger) ||
         new Set(contentIds).size !== contentIds.length ||
         (decision !== "approve" && decision !== "reject")
       ) {

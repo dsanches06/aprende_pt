@@ -5,6 +5,7 @@ import { createCurriculumReviewRepository } from "./modules/curriculum/curriculu
 import { createSourceRepository } from "./modules/sources/source.repository.js";
 import { createStudentProfileRepository } from "./modules/student/student-profile.repository.js";
 import { createStudentLearningRepository } from "./modules/student/student-learning.repository.js";
+import { DEFAULT_FRONTEND_ORIGIN } from "./utils/constants.js";
 
 /** Porta HTTP configurável, com 3000 como valor local padrão. */
 const port = Number(process.env.PORT ?? "3000");
@@ -18,7 +19,7 @@ const databaseUrl = process.env.DATABASE_URL;
 const jwtSecret = process.env.JWT_SECRET;
 /** Origem frontend permitida pelo servidor CORS. */
 const frontendOrigin =
-  process.env.FRONTEND_ORIGIN ?? "http://localhost:5173";
+  process.env.FRONTEND_ORIGIN ?? DEFAULT_FRONTEND_ORIGIN;
 
 // Evita iniciar o servidor com uma porta fora do intervalo TCP válido.
 if (!Number.isInteger(port) || port < 1 || port > 65535) {

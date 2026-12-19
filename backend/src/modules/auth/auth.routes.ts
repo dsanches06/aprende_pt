@@ -6,6 +6,8 @@ import type {
 import bcrypt from "bcryptjs";
 import { hashPassword } from "./password-hash.js";
 import type { AuthRepository, AuthUser, PublicUser } from "./auth.types.js";
+import { PT_PT_LOCALE } from "../../utils/constants.js";
+import { isPositiveSafeInteger } from "../../utils/validation.js";
 
 /** Dependências injetadas nas rotas de autenticação. */
 type AuthRouteOptions = {
@@ -48,7 +50,7 @@ function requireUser(
 
     /** Identificador numérico extraído do assunto do token JWT. */
     const userId = Number(request.user.sub);
-    if (!Number.isSafeInteger(userId) || userId < 1) {
+    if (!isPositiveSafeInteger(userId)) {
       return reply.code(401).send({
         error: {
           code: "UNAUTHORIZED",
@@ -106,7 +108,7 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
       /** Email normalizado para comparação e persistência. */
       const normalizedEmail =
         typeof email === "string"
-          ? email.trim().toLocaleLowerCase("pt-PT")
+          ? email.trim().toLocaleLowerCase(PT_PT_LOCALE)
           : "";
 
       if (
@@ -168,7 +170,7 @@ const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (
 
       /** Conta associada ao email normalizado. */
       const user = await options.repository.findByEmail(
-        email.trim().toLocaleLowerCase("pt-PT"),
+        email.trim().toLocaleLowerCase(PT_PT_LOCALE),
       );
       if (
         !user ||

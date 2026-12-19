@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { SourceRepository } from "./source.types.js";
+import { isPositiveSafeInteger } from "../../utils/validation.js";
 
 /** Dependências injetadas nas rotas do catálogo de fontes. */
 type SourcesRouteOptions = {
@@ -22,7 +23,7 @@ const sourcesRoutes: FastifyPluginAsync<SourcesRouteOptions> = async (
     async (request, reply) => {
       /** Identificador numérico convertido a partir do parâmetro da rota. */
       const id = Number(request.params.id);
-      if (!Number.isSafeInteger(id) || id < 1) {
+      if (!isPositiveSafeInteger(id)) {
         return reply.code(400).send({
           error: {
             code: "INVALID_SOURCE_ID",

@@ -7,6 +7,11 @@ import type {
   StudentLearningRepository,
 } from "./student-learning.types.js";
 import type { StudentProfileRepository } from "./student-profile.types.js";
+import {
+  isPositiveSafeInteger,
+  isRecord,
+  parsePositiveId,
+} from "../../utils/validation.js";
 
 /** Repositórios necessários para autenticar e consultar dados do aluno. */
 type StudentLearningRouteOptions = {
@@ -14,18 +19,6 @@ type StudentLearningRouteOptions = {
   profileRepository: StudentProfileRepository;
   repository: StudentLearningRepository;
 };
-
-/** Verifica se o valor recebido é um objeto não nulo que não seja um array. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Converte um identificador textual num inteiro positivo seguro. */
-function parsePositiveId(value: string): number | undefined {
-  /** Valor numérico convertido a partir do parâmetro da rota. */
-  const id = Number(value);
-  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
-}
 
 /** Envia a resposta de erro quando o aluno ainda não concluiu o perfil. */
 function profileRequired(reply: FastifyReply) {
@@ -61,9 +54,7 @@ function parseAnswers(body: unknown): StudentAnswerInput[] | undefined {
     /** Campos da resposta atualmente validada. */
     const { questionId, answer } = value;
     if (
-      typeof questionId !== "number" ||
-      !Number.isSafeInteger(questionId) ||
-      questionId < 1 ||
+      !isPositiveSafeInteger(questionId) ||
       questionIds.has(questionId) ||
       (typeof answer !== "string" && typeof answer !== "boolean") ||
       (typeof answer === "string" &&

@@ -1,11 +1,12 @@
 import { Parser } from "htmlparser2";
 import { isOpenLicenseUrl } from "./pdf-license.js";
+import { PDF_MIME_TYPE } from "../../../utils/constants.js";
 
 /** Metadados de um PDF e da licença aberta explicitamente associada ao link. */
 export type PdfReference = {
   title: string;
   url: string;
-  mimeType: "application/pdf";
+  mimeType: typeof PDF_MIME_TYPE;
   licenseUrl?: string;
 };
 
@@ -189,7 +190,7 @@ function registerAnchor(
   const document = documents.get(linkUrl.href) ?? {
     title: title.slice(0, 255),
     url: linkUrl.href,
-    mimeType: "application/pdf" as const,
+    mimeType: PDF_MIME_TYPE,
   };
   /** Licença declarada diretamente na âncora, se tiver sido verificada. */
   const licenseUrl = anchor.licenseUrl;

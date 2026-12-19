@@ -4,6 +4,7 @@ import { extname } from "node:path";
 import type { Pool } from "pg";
 import { isOpenLicenseUrl } from "../ingestion/connectors/pdf-license.js";
 import { extractPdfPages, withTemporaryPdf } from "../ingestion/pdf-text-extractor.js";
+import { PDF_MIME_TYPE } from "../../utils/constants.js";
 
 /** Tamanho máximo do PDF local aceite pelo importador curricular. */
 const MAX_SOURCE_PDF_BYTES = 50 * 1024 * 1024;
@@ -110,13 +111,14 @@ export async function importCurriculumPdf(
       `INSERT INTO documents
          (source_id, title, url, mime_type, license_url, content_hash,
           processing_status)
-       VALUES ($1, $2, $3, 'application/pdf', $4, $5, 'processing')
+         VALUES ($1, $2, $3, $4, $5, $6, 'processing')
        ON CONFLICT (content_hash) DO NOTHING
        RETURNING id`,
       [
         input.sourceId,
         input.title.trim(),
         input.documentUrl,
+          PDF_MIME_TYPE,
         input.licenseUrl,
         contentHash,
       ],

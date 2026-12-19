@@ -9,6 +9,7 @@ import {
   MATH_A_12_CURRICULUM_REFERENCE,
 } from "./math-a-12-reference.js";
 import { DGE_CURRICULUM_URL } from "../ingestion/connectors/dge.connector.js";
+import { normalizeTextForComparison } from "../../utils/strings.js";
 
 /** Documento extraído que pode originar rascunhos curriculares. */
 type CurriculumDocument = {
@@ -25,11 +26,6 @@ type CurriculumDocumentPage = {
   page_number: number;
   extracted_text: string;
 };
-
-/** Normaliza rótulos para validar o ano e a disciplina devolvidos pelo modelo. */
-function normalizeCurriculumName(value: string): string {
-  return value.normalize("NFC").trim().toLocaleLowerCase("pt-PT");
-}
 
 /** Contadores apresentados no resultado do comando de geração. */
 export type CurriculumGenerationResult = {
@@ -449,12 +445,14 @@ export async function generateMathA12CurriculumReference(
           { referenceOnly: true },
         );
         if (
-          normalizeCurriculumName(generation.draft.schoolYear.name) !==
-            normalizeCurriculumName(MATH_A_12_CURRICULUM_REFERENCE.schoolYear) ||
-          normalizeCurriculumName(generation.draft.schoolYear.level) !==
-            normalizeCurriculumName(MATH_A_12_CURRICULUM_REFERENCE.level) ||
-          normalizeCurriculumName(generation.draft.subject) !==
-            normalizeCurriculumName(MATH_A_12_CURRICULUM_REFERENCE.subject)
+          normalizeTextForComparison(generation.draft.schoolYear.name) !==
+            normalizeTextForComparison(
+              MATH_A_12_CURRICULUM_REFERENCE.schoolYear,
+            ) ||
+          normalizeTextForComparison(generation.draft.schoolYear.level) !==
+            normalizeTextForComparison(MATH_A_12_CURRICULUM_REFERENCE.level) ||
+          normalizeTextForComparison(generation.draft.subject) !==
+            normalizeTextForComparison(MATH_A_12_CURRICULUM_REFERENCE.subject)
         ) {
           throw new Error(
             "O modelo devolveu um ano, nível ou disciplina diferente da referência Matemática A do 12.º ano.",
@@ -468,12 +466,12 @@ export async function generateMathA12CurriculumReference(
         if (
           !generatedTopic ||
           generation.draft.topics.length !== 1 ||
-          normalizeCurriculumName(generatedTopic.name) !==
-            normalizeCurriculumName(topic.name) ||
+          normalizeTextForComparison(generatedTopic.name) !==
+            normalizeTextForComparison(topic.name) ||
           generatedTopic.subtopics.length !== 1 ||
           !generatedSubtopic ||
-          normalizeCurriculumName(generatedSubtopic.name) !==
-            normalizeCurriculumName(subtopic.name)
+          normalizeTextForComparison(generatedSubtopic.name) !==
+            normalizeTextForComparison(subtopic.name)
         ) {
           throw new Error(
             `O modelo não preservou a estrutura curricular de referência do subtema ${subtopic.name}.`,

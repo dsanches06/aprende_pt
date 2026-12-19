@@ -1,3 +1,4 @@
+import { normalizeTextForComparison } from "../../utils/strings.js";
 import { validateArithmeticAnswerConsistency } from "./math-answer-validator.js";
 
 /** Dificuldade aceite para conteúdos e exercícios em rascunho. */
@@ -199,7 +200,7 @@ export function parseCurriculumQuestionDraft(
   if (options) {
     /** Opções normalizadas para detetar duplicados sem diferenças de caixa. */
     const normalizedOptions = options.map((option) =>
-      option.normalize("NFC").trim().toLocaleLowerCase("pt-PT"),
+      normalizeTextForComparison(option),
     );
     if (new Set(normalizedOptions).size !== normalizedOptions.length) {
       throw new Error(`${path}.options não pode conter opções duplicadas.`);
@@ -372,7 +373,7 @@ function parseSubtopic(
   /** Descrições normalizadas para verificar referências dos conteúdos. */
   const objectiveDescriptions = new Set(
     objectives.map((objective) =>
-      objective.description.normalize("NFC").trim().toLocaleLowerCase("pt-PT"),
+      normalizeTextForComparison(objective.description),
     ),
   );
 
@@ -382,7 +383,7 @@ function parseSubtopic(
       content.learningObjectives.some(
         (objective) =>
           !objectiveDescriptions.has(
-            objective.normalize("NFC").trim().toLocaleLowerCase("pt-PT"),
+            normalizeTextForComparison(objective),
           ),
       )
     ) {

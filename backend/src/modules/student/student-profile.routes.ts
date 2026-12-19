@@ -5,17 +5,16 @@ import type {
   StudentProfileInput,
   StudentProfileRepository,
 } from "./student-profile.types.js";
+import {
+  isPositiveSafeInteger,
+  isRecord,
+} from "../../utils/validation.js";
 
 /** Repositórios necessários para autenticar e persistir o perfil do aluno. */
 type StudentProfileRouteOptions = {
   authRepository: AuthRepository;
   repository: StudentProfileRepository;
 };
-
-/** Confirma que o valor é um objeto simples e não um array. */
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** Rotas autenticadas de consulta e atualização do perfil académico do aluno. */
 const studentProfileRoutes: FastifyPluginAsync<
@@ -55,15 +54,13 @@ const studentProfileRoutes: FastifyPluginAsync<
         learningPreferences,
       } = request.body ?? {};
       if (
-        typeof schoolYearId !== "number" ||
-        !Number.isSafeInteger(schoolYearId) ||
-        schoolYearId < 1 ||
+        !isPositiveSafeInteger(schoolYearId) ||
         (academicGoal !== undefined &&
           academicGoal !== null &&
           (typeof academicGoal !== "string" || academicGoal.length > 2000)) ||
         (learningPreferences !== undefined &&
           learningPreferences !== null &&
-          !isObjectRecord(learningPreferences))
+          !isRecord(learningPreferences))
       ) {
         return reply.code(400).send({
           error: {
@@ -80,7 +77,7 @@ const studentProfileRoutes: FastifyPluginAsync<
           typeof academicGoal === "string" && academicGoal.trim().length > 0
             ? academicGoal.trim()
             : null,
-        learningPreferences: isObjectRecord(learningPreferences)
+        learningPreferences: isRecord(learningPreferences)
           ? learningPreferences
           : null,
       };
