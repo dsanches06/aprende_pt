@@ -1,4 +1,6 @@
 import { LogOut, UserRound } from 'lucide-react'
+import { useNavigate } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../context/useAuth'
 import Skeleton from '../Skeleton'
 
@@ -9,6 +11,30 @@ type SessionFooterProps = {
 /** Identidade e saída da sessão no rodapé da navegação autenticada. */
 function SessionFooter({ collapsed }: SessionFooterProps) {
   const { session, signOut, isRestoringSession } = useAuth()
+  const [isLogoutConfirmationOpen, setIsLogoutConfirmationOpen] =
+    useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (isLogoutConfirmationOpen && dialog && !dialog.open) {
+      dialog.showModal()
+    }
+  }, [isLogoutConfirmationOpen])
+
+  function closeLogoutConfirmation() {
+    if (dialogRef.current?.open) {
+      dialogRef.current.close()
+    }
+    setIsLogoutConfirmationOpen(false)
+  }
+
+  function confirmSignOut() {
+    closeLogoutConfirmation()
+    signOut()
+    navigate('/', { replace: true })
+  }
 
   if (isRestoringSession) {
     return (
@@ -100,10 +126,10 @@ function SessionFooter({ collapsed }: SessionFooterProps) {
           aria-label="Sair"
           className={
             collapsed
-              ? 'inline-flex h-8 w-8 items-center justify-center rounded-full text-blue-800 transition-colors hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
-              : 'mt-2 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2 text-xs font-semibold text-blue-800 transition-colors hover:border-blue-400 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
+              ? 'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-blue-800 transition-colors hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
+              : 'mt-2 inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2 text-xs font-semibold text-blue-800 transition-colors hover:border-blue-400 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
           }
-          onClick={signOut}
+          onClick={() => setIsLogoutConfirmationOpen(true)}
           title={collapsed ? 'Sair' : undefined}
           type="button"
         >
@@ -111,6 +137,45 @@ function SessionFooter({ collapsed }: SessionFooterProps) {
           {!collapsed && <span>Sair</span>}
         </button>
       </div>
+      {isLogoutConfirmationOpen && (
+        <dialog
+          aria-describedby="logout-confirmation-description"
+          aria-labelledby="logout-confirmation-title"
+          className="m-auto w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-blue-100 bg-white p-5 text-blue-950 shadow-xl backdrop:bg-blue-950/40"
+          onClose={() => setIsLogoutConfirmationOpen(false)}
+          ref={dialogRef}
+        >
+          <h2
+            className="text-lg font-bold text-[#102d5f]"
+            id="logout-confirmation-title"
+          >
+            Terminar sessão?
+          </h2>
+          <p
+            className="mt-2 text-sm text-blue-900/75"
+            id="logout-confirmation-description"
+          >
+            Tens a certeza de que queres sair da tua conta?
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              autoFocus
+              className="cursor-pointer rounded-lg border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-800 transition-colors hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              onClick={closeLogoutConfirmation}
+              type="button"
+            >
+              Cancelar
+            </button>
+            <button
+              className="cursor-pointer rounded-lg bg-[#0055cc] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              onClick={confirmSignOut}
+              type="button"
+            >
+              Sim, sair
+            </button>
+          </div>
+        </dialog>
+      )}
     </div>
   )
 }

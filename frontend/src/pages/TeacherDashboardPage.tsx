@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Navigate } from 'react-router'
 import Skeleton from '../components/Skeleton'
 import { useAuth } from '../context/useAuth'
 import {
@@ -687,6 +688,7 @@ function QuestionReviewPanel({
 function TeacherDashboardPage() {
   const { session, isRestoringSession } = useAuth()
   const token = session?.token
+  const isTeacher = session?.user.userType === 'teacher'
   const [queue, setQueue] = useState<CurriculumReviewPage | null>(null)
   const [selectedQuestionId, setSelectedQuestionId] = useState<number | null>(
     null,
@@ -698,13 +700,7 @@ function TeacherDashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (isRestoringSession) return
-
-    if (!token) {
-      setLoadError('Inicia sessão como professor para consultar as perguntas.')
-      setIsLoading(false)
-      return
-    }
+    if (isRestoringSession || !token || !isTeacher) return
 
     const controller = new AbortController()
     setIsLoading(true)
@@ -734,7 +730,7 @@ function TeacherDashboardPage() {
       })
 
     return () => controller.abort()
-  }, [isRestoringSession, token])
+  }, [isRestoringSession, isTeacher, token])
 
   const firstQuestion = queue?.items[0]
   const stats = queue?.stats
@@ -891,6 +887,10 @@ function TeacherDashboardPage() {
       filteredQuestions[(nextPage - 1) * QUESTIONS_PER_PAGE]?.question.id ??
         null,
     )
+  }
+
+  if (!isRestoringSession && !isTeacher) {
+    return <Navigate replace to="/" />
   }
 
   return (
