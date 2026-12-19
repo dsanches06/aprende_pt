@@ -1,5 +1,6 @@
 import { LogOut, UserRound } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
+import Skeleton from '../Skeleton'
 
 type SessionFooterProps = {
   collapsed: boolean
@@ -7,7 +8,46 @@ type SessionFooterProps = {
 
 /** Identidade e saída da sessão no rodapé da navegação autenticada. */
 function SessionFooter({ collapsed }: SessionFooterProps) {
-  const { session, signOut } = useAuth()
+  const { session, signOut, isRestoringSession } = useAuth()
+
+  if (isRestoringSession) {
+    return (
+      <div
+        aria-hidden="true"
+        className="mt-auto -translate-y-[46px] border-t border-blue-100 pt-3"
+      >
+        <div
+          className={`${
+            collapsed
+              ? 'flex min-h-[100px] flex-col items-center justify-between py-2'
+              : 'flex min-h-[100px] flex-col justify-between rounded-xl border border-blue-200 bg-white/80 p-2'
+          }`}
+        >
+          <div
+            className={`flex min-w-0 items-center ${
+              collapsed ? 'justify-center' : 'gap-2'
+            }`}
+          >
+            <Skeleton className="block h-8 w-8 shrink-0 rounded-full" />
+            {!collapsed && (
+              <span className="min-w-0 flex-1">
+                <Skeleton className="mb-1 block h-3 w-24 max-w-full rounded-sm" />
+                <Skeleton className="block h-2.5 w-16 rounded-sm" />
+              </span>
+            )}
+          </div>
+          <Skeleton
+            className={
+              collapsed
+                ? 'block h-8 w-8 rounded-full'
+                : 'mt-2 block h-8 w-full rounded-lg'
+            }
+          />
+        </div>
+      </div>
+    )
+  }
+
   if (!session) return null
 
   const roleLabel =

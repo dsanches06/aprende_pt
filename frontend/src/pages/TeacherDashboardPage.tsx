@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import Skeleton from '../components/Skeleton'
 import { useAuth } from '../context/useAuth'
 import {
   curriculumReviewService,
@@ -65,6 +66,7 @@ type SummaryCardProps = {
   detail?: string
   Icon: LucideIcon
   tone?: SummaryCardTone
+  isLoading?: boolean
 }
 
 /** Apresenta uma métrica da fila com a cor adequada ao seu estado. */
@@ -74,6 +76,7 @@ function SummaryCard({
   detail,
   Icon,
   tone = 'blue',
+  isLoading = false,
 }: SummaryCardProps) {
   const iconTones: Record<SummaryCardTone, string> = {
     blue: 'bg-blue-50 text-blue-700',
@@ -100,17 +103,168 @@ function SummaryCard({
           {label}
         </p>
         <p className="flex items-center gap-3 whitespace-nowrap text-xs font-bold leading-5 text-[#102d5f] sm:text-sm">
-          <span className="truncate">{value}</span>
-          {detail && (
+          {isLoading ? (
+            <Skeleton className="inline-block h-3 w-16 max-w-full rounded-sm sm:w-20" />
+          ) : (
+            <span className="truncate">{value}</span>
+          )}
+          {isLoading ? (
+            tone === 'green' || tone === 'orange' ? (
+              <Skeleton className="inline-block h-4 w-7 shrink-0 rounded-full" />
+            ) : null
+          ) : detail ? (
             <span
               className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${detailTones[tone]}`}
             >
               {detail}
             </span>
-          )}
+          ) : null}
         </p>
       </div>
     </article>
+  )
+}
+
+function QuestionListSkeleton() {
+  return (
+    <>
+      <ol aria-hidden="true" className="divide-y divide-blue-50">
+        {Array.from({ length: QUESTIONS_PER_PAGE }, (_, index) => (
+          <li key={`question-skeleton-${index}`}>
+            <div className="flex items-start gap-2 px-2.5 py-2.5">
+              <Skeleton className="mt-0.5 block h-3 w-4 shrink-0 rounded-sm" />
+              <span className="min-w-0 flex-1">
+                <Skeleton className="block h-3 w-3/5 rounded-sm" />
+                <Skeleton className="mt-1 block h-2.5 w-4/5 rounded-sm" />
+              </span>
+              <Skeleton className="mt-0.5 block h-4 w-12 shrink-0 rounded-full" />
+              <Skeleton className="mt-1 block h-3.5 w-3.5 shrink-0 rounded-sm" />
+            </div>
+          </li>
+        ))}
+      </ol>
+      <nav
+        aria-hidden="true"
+        className="flex w-full items-center justify-center gap-1 border-t border-blue-100 px-2 py-2 xl:mt-auto"
+      >
+        {Array.from({ length: 8 }, (_, index) => (
+          <Skeleton
+            className="block h-7 w-7 shrink-0 rounded-lg"
+            key={`pagination-skeleton-${index}`}
+          />
+        ))}
+      </nav>
+    </>
+  )
+}
+
+function QuestionReviewSkeleton() {
+  return (
+    <>
+      <section
+        aria-hidden="true"
+        className="flex min-w-0 flex-col self-start overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm xl:h-[505px]"
+      >
+        <nav className="flex shrink-0 gap-0 overflow-hidden border-b border-blue-100 px-2 pt-1.5">
+          {reviewTabs.map(({ value }) => (
+            <div
+              className="flex min-w-0 flex-1 justify-center rounded-t-lg px-2 py-1.5"
+              key={value}
+            >
+              <Skeleton className="block h-3 w-24 max-w-full rounded-sm" />
+            </div>
+          ))}
+        </nav>
+        <header className="shrink-0 border-b border-blue-100 px-4 py-2 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <Skeleton className="block h-6 w-24 rounded-full" />
+              <Skeleton className="mt-2 block h-5 w-2/3 rounded-sm" />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <Skeleton className="block h-5 w-16 rounded-full" />
+              <Skeleton className="block h-5 w-24 rounded-full" />
+            </div>
+          </div>
+        </header>
+        <div className="grid min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+          <div className="col-start-1 row-start-1">
+            <p className="mb-1.5 text-sm font-bold text-[#102d5f]">
+              Enunciado da Questão
+            </p>
+            <div className="space-y-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3">
+              <Skeleton className="block h-4 w-full rounded-sm" />
+              <Skeleton className="block h-4 w-4/5 rounded-sm" />
+              {Array.from({ length: 4 }, (_, index) => (
+                <Skeleton
+                  className="block h-8 w-full rounded-lg"
+                  key={`option-skeleton-${index}`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+      <aside className="space-y-2 lg:col-span-2 xl:col-span-1 xl:grid xl:h-[505px] xl:grid-rows-[1.7fr_1fr] xl:gap-2 xl:space-y-0">
+        <section
+          aria-hidden="true"
+          className="min-h-0 rounded-2xl border border-blue-100 bg-white p-3 shadow-sm"
+        >
+          <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-[#102d5f]">
+            <CheckCircle2
+              aria-hidden="true"
+              className="text-emerald-600"
+              size={19}
+            />
+            Avaliação do Professor
+          </h2>
+          <div className="space-y-1">
+            {assessmentOptions.map(({ value }) => (
+              <div
+                className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5"
+                key={value}
+              >
+                <Skeleton className="block h-4 w-4 shrink-0 rounded-full" />
+                <Skeleton className="block h-3 w-20 rounded-sm" />
+                <Skeleton className="block h-3 w-28 max-w-full rounded-sm" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-blue-950">
+              Observações (opcional)
+            </span>
+            <Skeleton className="block h-3 w-8 rounded-sm" />
+          </div>
+          <Skeleton className="mt-1 block h-16 w-full rounded-lg" />
+          <Skeleton className="mt-4 block h-8 w-full rounded-lg" />
+        </section>
+        <section
+          aria-hidden="true"
+          className="min-h-0 rounded-2xl border border-blue-100 bg-white p-3 shadow-sm"
+        >
+          <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-[#102d5f]">
+            <BookOpen
+              aria-hidden="true"
+              className="text-blue-700"
+              size={17}
+            />
+            Alinhamento Curricular
+          </h2>
+          <div className="space-y-1.5">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div className="flex items-start gap-2" key={`curriculum-skeleton-${index}`}>
+                <Skeleton className="mt-0.5 block h-3.5 w-3.5 shrink-0 rounded-full" />
+                <span className="min-w-0 flex-1">
+                  <Skeleton className="block h-3 w-3/4 rounded-sm" />
+                  <Skeleton className="mt-1 block h-3 w-full rounded-sm" />
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </aside>
+    </>
   )
 }
 
@@ -511,7 +665,7 @@ function QuestionReviewPanel({
 }
 
 function TeacherDashboardPage() {
-  const { session } = useAuth()
+  const { session, isRestoringSession } = useAuth()
   const token = session?.token
   const [queue, setQueue] = useState<CurriculumReviewPage | null>(null)
   const [selectedQuestionId, setSelectedQuestionId] = useState<number | null>(
@@ -524,6 +678,8 @@ function TeacherDashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (isRestoringSession) return
+
     if (!token) {
       setLoadError('Inicia sessão como professor para consultar as perguntas.')
       setIsLoading(false)
@@ -558,7 +714,7 @@ function TeacherDashboardPage() {
       })
 
     return () => controller.abort()
-  }, [token])
+  }, [isRestoringSession, token])
 
   const firstQuestion = queue?.items[0]
   const stats = queue?.stats
@@ -735,7 +891,7 @@ function TeacherDashboardPage() {
       {/* Dá espaço ao ano escolar retirando-o do cartão de revisão, sem alterar os gaps. */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[1.15fr_1fr_1.1fr_1fr_1.15fr_1.15fr]">
         {summaryCards.map((card) => (
-          <SummaryCard key={card.label} {...card} />
+          <SummaryCard isLoading={isLoading} key={card.label} {...card} />
         ))}
       </div>
       <div className="mt-6 grid w-full items-start gap-3 lg:grid-cols-[minmax(300px,0.82fr)_minmax(0,1.4fr)] xl:grid-cols-[minmax(250px,0.82fr)_minmax(380px,1.1fr)_minmax(240px,0.7fr)]">
@@ -743,7 +899,15 @@ function TeacherDashboardPage() {
           <header className="border-b border-blue-100 p-3">
             <h2 className="flex items-center gap-2 text-sm font-bold text-[#102d5f]">
               <ListChecks aria-hidden="true" className="text-[#0055cc]" size={18} />
-              Lista de Perguntas ({stats ? stats.total : '—'})
+              Lista de Perguntas (
+              {isLoading ? (
+                <Skeleton className="inline-block h-3 w-5 align-middle rounded-sm" />
+              ) : stats ? (
+                stats.total
+              ) : (
+                '—'
+              )}
+              )
             </h2>
           </header>
           <div className="flex items-center gap-2 border-b border-blue-100 px-2 py-2">
@@ -778,9 +942,7 @@ function TeacherDashboardPage() {
           </div>
 
           {isLoading ? (
-            <p className="px-4 py-8 text-center text-sm text-blue-900/65">
-              A carregar perguntas...
-            </p>
+            <QuestionListSkeleton />
           ) : questions.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-blue-900/65">
               Não foram encontradas perguntas.
@@ -890,14 +1052,16 @@ function TeacherDashboardPage() {
             </>
           )}
         </section>
-        {selectedQuestion && selectedQuestionNumber !== null && (
+        {isLoading ? (
+          <QuestionReviewSkeleton />
+        ) : selectedQuestion && selectedQuestionNumber !== null ? (
           <QuestionReviewPanel
             key={selectedQuestion.id}
             onAssessmentSaved={handleAssessmentSaved}
             question={selectedQuestion}
             questionNumber={selectedQuestionNumber}
           />
-        )}
+        ) : null}
       </div>
     </section>
   )
