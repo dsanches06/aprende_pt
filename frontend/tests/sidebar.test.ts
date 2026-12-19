@@ -31,8 +31,7 @@ describe('sidebar menu by user type', () => {
       'Avaliações',
       'Análises',
       'Painel do Professor',
-      'Definições',
-      'Ajuda',
+      'Sobre',
     ])
     expect(items.find(({ label }) => label === 'Painel do Professor')?.selected)
       .toBe(true)

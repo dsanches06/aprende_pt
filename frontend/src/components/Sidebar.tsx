@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import logo from '../assets/logo.png'
 import { useAuth } from '../context/useAuth'
+import SessionFooter from './auth/SessionFooter'
 import { getSidebarMenuItems } from './sidebarMenuItems'
 
 function Sidebar() {
@@ -111,6 +112,7 @@ function Sidebar() {
           ))}
         </ul>
       </nav>
+      <SessionFooter collapsed={collapsed} />
     </aside>
   )
 }

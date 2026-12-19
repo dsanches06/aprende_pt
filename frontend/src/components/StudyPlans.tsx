@@ -59,9 +59,9 @@ function StudyPlans() {
 
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map(({ title, description, Icon, cardClass, iconClass }) => (
-            <li className="last:lg:pr-6" key={title}>
+            <li className="h-full" key={title}>
               <article
-                className={`flex min-h-[112px] items-center gap-2 rounded-2xl border bg-gradient-to-r p-3 sm:p-4 ${cardClass}`}
+                className={`flex h-full min-h-[76px] items-center gap-2 rounded-2xl border bg-gradient-to-r p-3 ${cardClass}`}
               >
                 <div
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-sm sm:h-9 sm:w-9 ${iconClass}`}

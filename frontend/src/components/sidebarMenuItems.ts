@@ -1,14 +1,12 @@
 import {
   BarChart3,
   BookOpen,
-  CircleHelp,
   ClipboardCheck,
   FileText,
   House,
   Info,
   LayoutDashboard,
   LibraryBig,
-  Settings,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -43,8 +41,7 @@ const teacherMenuItems: MenuItem[] = [
   { label: 'Avaliações', Icon: ClipboardCheck },
   { label: 'Análises', Icon: BarChart3 },
   { label: 'Painel do Professor', Icon: UserRound, selected: true },
-  { label: 'Definições', Icon: Settings },
-  { label: 'Ajuda', Icon: CircleHelp },
+  { label: 'Sobre', to: '/sobre', Icon: Info },
 ]
 
 export function getSidebarMenuItems(
