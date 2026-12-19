@@ -104,15 +104,6 @@ export type CurriculumReviewPage = {
   stats: CurriculumReviewStatistics;
 };
 
-/** Registo histórico de uma avaliação docente. */
-export type CurriculumReviewHistoryEntry = {
-  id: number;
-  status: CurriculumReviewAssessmentStatus;
-  observations: string | null;
-  reviewedAt: string;
-  reviewerName: string;
-};
-
 /** Resultado de uma avaliação guardada pela API. */
 export type CurriculumReviewSaveResult = {
   id: number;
@@ -206,18 +197,6 @@ async function submitAssessment(
   );
 }
 
-/** Consulta o histórico de avaliações da pergunta selecionada. */
-async function listHistory(
-  token: string,
-  questionId: number,
-  signal?: AbortSignal,
-): Promise<CurriculumReviewHistoryEntry[]> {
-  return apiRequest<CurriculumReviewHistoryEntry[]>(
-    `/api/teacher/review/questions/${questionId}/history`,
-    { token, signal },
-  );
-}
-
 /** Atualiza os campos editáveis de um conteúdo em revisão. */
 async function updateContent(
   token: string,
@@ -272,7 +251,6 @@ async function submitDecision(
 export const curriculumReviewService = {
   listQueue,
   submitAssessment,
-  listHistory,
   updateContent,
   updateExercise,
   updateQuestion,

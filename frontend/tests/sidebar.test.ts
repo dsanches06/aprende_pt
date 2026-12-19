@@ -21,7 +21,7 @@ describe('sidebar menu by user type', () => {
     ])
   })
 
-  it('shows the teacher navigation and selects the teacher panel', () => {
+  it('shows the teacher navigation with its panel route', () => {
     const items = getSidebarMenuItems('teacher')
 
     expect(items.map(({ label }) => label)).toEqual([
@@ -33,7 +33,8 @@ describe('sidebar menu by user type', () => {
       'Painel do Professor',
       'Sobre',
     ])
-    expect(items.find(({ label }) => label === 'Painel do Professor')?.selected)
-      .toBe(true)
+    expect(items.find(({ label }) => label === 'Painel do Professor')?.to).toBe(
+      '/professor',
+    )
   })
 })

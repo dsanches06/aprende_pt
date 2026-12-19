@@ -2,11 +2,11 @@ import {
   BrainCircuit,
   BookOpen,
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
   CheckCircle2,
   CircleAlert,
   Clock3,
-  History,
   ListChecks,
   Search,
   type LucideIcon,
@@ -16,13 +16,13 @@ import { useAuth } from '../context/useAuth'
 import {
   curriculumReviewService,
   type CurriculumReviewAssessmentStatus,
-  type CurriculumReviewHistoryEntry,
   type CurriculumReviewPage,
   type CurriculumReviewQuestionEntry,
 } from '../services/curriculumReviewService'
 
 type SummaryCardTone = 'blue' | 'green' | 'orange' | 'purple'
-type ReviewTab = 'review' | 'context' | 'ai' | 'history'
+type ReviewTab = 'review' | 'ai'
+const QUESTIONS_PER_PAGE = 6
 
 const reviewTabs: Array<{
   value: ReviewTab
@@ -30,9 +30,7 @@ const reviewTabs: Array<{
   Icon: LucideIcon
 }> = [
   { value: 'review', label: 'Revisão da Questão', Icon: CheckCircle2 },
-  { value: 'context', label: 'Contexto Curricular', Icon: BookOpen },
   { value: 'ai', label: 'Análise da IA', Icon: BrainCircuit },
-  { value: 'history', label: 'Histórico', Icon: History },
 ]
 
 const assessmentOptions: Array<{
@@ -167,10 +165,6 @@ function QuestionReviewPanel({
   const { session } = useAuth()
   const token = session?.token
   const [reviewTab, setReviewTab] = useState<ReviewTab>('review')
-  const [history, setHistory] = useState<CurriculumReviewHistoryEntry[]>([])
-  const [historyRefresh, setHistoryRefresh] = useState(0)
-  const [historyLoading, setHistoryLoading] = useState(false)
-  const [historyError, setHistoryError] = useState<string | null>(null)
   const [selectedStatus, setSelectedStatus] =
     useState<CurriculumReviewAssessmentStatus | null>(
       question.reviewStatus === 'pending' ? null : question.reviewStatus,
@@ -181,36 +175,6 @@ function QuestionReviewPanel({
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (reviewTab !== 'history') return
-    if (!token) {
-      setHistoryError('Inicia sessão como professor para consultar o histórico.')
-      return
-    }
-
-    const controller = new AbortController()
-    setHistoryLoading(true)
-    setHistoryError(null)
-    setHistory([])
-
-    curriculumReviewService
-      .listHistory(token, question.id, controller.signal)
-      .then(setHistory)
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return
-        setHistoryError(
-          error instanceof Error
-            ? error.message
-            : 'Não foi possível carregar o histórico da pergunta.',
-        )
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setHistoryLoading(false)
-      })
-
-    return () => controller.abort()
-  }, [historyRefresh, question.id, reviewTab, token])
 
   const statusLabel = {
     pending: 'Em análise',
@@ -247,7 +211,6 @@ function QuestionReviewPanel({
       setSelectedStatus(result.status)
       setObservations(savedObservations)
       setSaveSuccess('Avaliação guardada.')
-      setHistoryRefresh((version) => version + 1)
       onAssessmentSaved(
         question.id,
         result.status,
@@ -267,17 +230,17 @@ function QuestionReviewPanel({
 
   return (
     <>
-    <section className="flex min-h-[380px] max-h-[min(70vh,760px)] min-w-0 flex-col overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm">
+    <section className="flex min-w-0 flex-col self-start overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm xl:h-[505px]">
       <nav
         aria-label="Separadores da revisão"
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-blue-100 px-2 pt-2"
+        className="flex shrink-0 gap-0 overflow-x-auto border-b border-blue-100 px-2 pt-1.5"
         role="tablist"
       >
         {reviewTabs.map(({ value, label, Icon }) => (
           <button
             aria-selected={reviewTab === value}
-            aria-controls="review-tabpanel"
-            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-lg px-2.5 py-2 text-[10px] font-semibold transition-colors sm:px-3 sm:text-xs ${
+            aria-controls={`review-tabpanel-${value}`}
+            className={`inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-t-lg px-2 py-1.5 text-[10px] font-semibold transition-colors sm:px-3 sm:text-xs ${
               reviewTab === value
                 ? 'bg-[#0055cc] text-white'
                 : 'text-blue-900/70 hover:bg-blue-50 hover:text-blue-900'
@@ -294,7 +257,7 @@ function QuestionReviewPanel({
         ))}
       </nav>
 
-      <header className="shrink-0 border-b border-blue-100 px-4 py-3 sm:px-5">
+      <header className="shrink-0 border-b border-blue-100 px-4 py-2 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <span className="inline-flex rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#0055cc]">
@@ -317,30 +280,33 @@ function QuestionReviewPanel({
         </div>
       </header>
 
-      <div
-        aria-labelledby={`review-tab-${reviewTab}`}
-        className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5"
-        id="review-tabpanel"
-        role="tabpanel"
-      >
-        {reviewTab === 'review' && (
-          <div className="space-y-4">
+      <div className="grid min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <div
+          aria-hidden={reviewTab !== 'review'}
+          aria-labelledby="review-tab-review"
+          className={`col-start-1 row-start-1 ${
+            reviewTab === 'review' ? 'visible' : 'invisible'
+          }`}
+          id="review-tabpanel-review"
+          role="tabpanel"
+        >
+          <div className="space-y-3">
             <article>
-              <h3 className="mb-2 text-sm font-bold text-[#102d5f]">
+              <h3 className="mb-1.5 text-sm font-bold text-[#102d5f]">
                 Enunciado da Questão
               </h3>
-              <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+              <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3">
                 <p className="whitespace-pre-wrap text-sm leading-6 text-blue-950">
                   {question.prompt}
                 </p>
                 {question.options && question.options.length > 0 && (
-                  <ol className="mt-4 space-y-2">
+                  <ol className="mt-3 space-y-1.5">
                     {question.options.map((option, index) => {
                       const correctAnswer = formatAnswer(question.correctAnswer)
                       const isCorrect = option === correctAnswer
                       return (
                         <li
-                          className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
+                          className={`flex items-start gap-2 rounded-lg border px-3 py-1.5 text-sm ${
                             isCorrect
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
                               : 'border-blue-100 bg-white text-blue-950'
@@ -365,83 +331,29 @@ function QuestionReviewPanel({
                 )}
               </div>
             </article>
-
-            <article>
-              <h3 className="mb-2 text-sm font-bold text-[#102d5f]">
-                Resposta Proposta
-              </h3>
-              <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-950">
-                {formatAnswer(question.correctAnswer)}
-              </p>
-            </article>
-
-            {question.explanationAnswer && (
-              <article>
-                <h3 className="mb-2 text-sm font-bold text-[#102d5f]">
-                  Explicação Gerada pela IA
-                </h3>
-                <p className="whitespace-pre-wrap rounded-lg border border-violet-100 bg-violet-50/60 px-3 py-2.5 text-sm leading-6 text-blue-950/85">
-                  {question.explanationAnswer}
-                </p>
-              </article>
-            )}
           </div>
-        )}
+        </div>
 
-        {reviewTab === 'context' && (
-          <div className="space-y-4">
-            <article>
-              <h3 className="mb-2 text-sm font-bold text-[#102d5f]">
-                Contexto Curricular
-              </h3>
-              <p className="whitespace-pre-wrap rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm leading-6 text-blue-950/85">
-                {question.contentExplanation || 'Sem explicação curricular.'}
-              </p>
-            </article>
-            {question.contentExamples.length > 0 && (
-              <article>
-                <h3 className="mb-2 text-sm font-bold text-[#102d5f]">
-                  Exemplos
-                </h3>
-                <ul className="space-y-2">
-                  {question.contentExamples.map((example, index) => (
-                    <li
-                      className="rounded-lg border border-blue-100 px-3 py-2 text-sm leading-5"
-                      key={`${question.id}-${index}`}
-                    >
-                      {example}
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            )}
-            {question.learningObjectives.length > 0 && (
-              <article>
-                <h3 className="mb-2 text-sm font-bold text-[#102d5f]">
-                  Objetivos de Aprendizagem
-                </h3>
-                <ul className="list-disc space-y-1 pl-5 text-sm leading-5 text-blue-950/85">
-                  {question.learningObjectives.map((objective) => (
-                    <li key={objective}>{objective}</li>
-                  ))}
-                </ul>
-              </article>
-            )}
-          </div>
-        )}
-
-        {reviewTab === 'ai' && (
-          <div className="space-y-4">
-            <article className="rounded-xl border border-violet-100 bg-violet-50/60 p-4">
-              <h3 className="mb-2 text-sm font-semibold text-violet-950">
+        <div
+          aria-hidden={reviewTab !== 'ai'}
+          aria-labelledby="review-tab-ai"
+          className={`col-start-1 row-start-1 ${
+            reviewTab === 'ai' ? 'visible' : 'invisible'
+          }`}
+          id="review-tabpanel-ai"
+          role="tabpanel"
+        >
+          <div className="space-y-3">
+            <article className="rounded-xl border border-violet-100 bg-violet-50/60 p-3">
+              <h3 className="mb-1.5 text-sm font-semibold text-violet-950">
                 Resposta sugerida
               </h3>
               <p className="text-sm text-blue-950">
                 {formatAnswer(question.correctAnswer)}
               </p>
             </article>
-            <article className="rounded-xl border border-violet-100 bg-violet-50/60 p-4">
-              <h3 className="mb-2 text-sm font-semibold text-violet-950">
+            <article className="rounded-xl border border-violet-100 bg-violet-50/60 p-3">
+              <h3 className="mb-1.5 text-sm font-semibold text-violet-950">
                 Explicação associada
               </h3>
               <p className="whitespace-pre-wrap text-sm leading-6 text-blue-950/85">
@@ -450,70 +362,12 @@ function QuestionReviewPanel({
               </p>
             </article>
           </div>
-        )}
-
-        {reviewTab === 'history' && (
-          <div>
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#102d5f]">
-              <History aria-hidden="true" size={17} />
-              Histórico de Revisão
-            </h3>
-            {historyLoading ? (
-              <p className="py-8 text-center text-sm text-blue-900/65">
-                A carregar o histórico...
-              </p>
-            ) : historyError ? (
-              <p
-                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-                role="alert"
-              >
-                {historyError}
-              </p>
-            ) : history.length === 0 ? (
-              <p className="py-8 text-center text-sm text-blue-900/65">
-                Ainda não existem avaliações para esta pergunta.
-              </p>
-            ) : (
-              <ol className="space-y-3">
-                {history.map((entry) => (
-                  <li
-                    className="rounded-xl border border-blue-100 p-3"
-                    key={entry.id}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800">
-                        {entry.status === 'validated'
-                          ? 'Validada'
-                          : entry.status === 'adjustments_required'
-                            ? 'Revisar'
-                            : 'Rejeitada'}
-                      </span>
-                      <time
-                        className="text-xs text-blue-900/65"
-                        dateTime={entry.reviewedAt}
-                      >
-                        {formatReviewDate(entry.reviewedAt)}
-                      </time>
-                    </div>
-                    <p className="mt-2 text-xs text-blue-900/70">
-                      Por {entry.reviewerName}
-                    </p>
-                    {entry.observations && (
-                      <p className="mt-1 whitespace-pre-wrap text-sm text-blue-950/85">
-                        {entry.observations}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        )}
+        </div>
       </div>
     </section>
-    <aside className="space-y-3 lg:col-span-2 xl:col-span-1">
-      <section className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#102d5f]">
+    <aside className="space-y-2 lg:col-span-2 xl:col-span-1 xl:grid xl:h-[505px] xl:grid-rows-[1.7fr_1fr] xl:gap-2 xl:space-y-0">
+      <section className="min-h-0 rounded-2xl border border-blue-100 bg-white p-3 shadow-sm">
+        <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-[#102d5f]">
           <CheckCircle2
             aria-hidden="true"
             className="text-emerald-600"
@@ -521,13 +375,13 @@ function QuestionReviewPanel({
           />
           Avaliação do Professor
         </h2>
-        <fieldset className="space-y-2">
+        <fieldset className="space-y-1">
           <legend className="sr-only">Escolhe o resultado da avaliação</legend>
           {assessmentOptions.map((option) => {
             const isSelected = selectedStatus === option.value
             return (
               <label
-                className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-2.5 py-2 transition-colors ${
+                className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2 py-1.5 transition-colors ${
                   isSelected
                     ? option.activeClass
                     : 'border-transparent hover:bg-blue-50'
@@ -536,7 +390,7 @@ function QuestionReviewPanel({
               >
                 <input
                   checked={isSelected}
-                  className="mt-0.5 h-4 w-4 accent-[#0055cc]"
+                  className="h-4 w-4 shrink-0 accent-[#0055cc]"
                   name={`assessment-${question.id}`}
                   onChange={() => {
                     setSelectedStatus(option.value)
@@ -546,12 +400,12 @@ function QuestionReviewPanel({
                   type="radio"
                   value={option.value}
                 />
-                <span>
-                  <span className="block text-xs font-semibold">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
+                  <span className="text-[11px] font-semibold">
                     {option.label}
                   </span>
-                  <span className="mt-0.5 block text-[10px] opacity-75">
-                    {option.description}
+                  <span className="text-[10px] leading-4 opacity-75">
+                    — {option.description}
                   </span>
                 </span>
               </label>
@@ -560,13 +414,16 @@ function QuestionReviewPanel({
         </fieldset>
 
         <label
-          className="mt-3 block text-xs font-semibold text-blue-950"
+          className="mt-3 flex items-center justify-between gap-2 text-[11px] font-semibold text-blue-950"
           htmlFor={`review-observations-${question.id}`}
         >
-          Observações (opcional)
+          <span>Observações (opcional)</span>
+          <span className="shrink-0 text-[10px] font-normal text-blue-900/55">
+            {observations.length}/2000
+          </span>
         </label>
         <textarea
-          className="mt-1.5 min-h-20 w-full resize-y rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs leading-5 text-blue-950 outline-none placeholder:text-blue-900/45 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          className="mt-1 min-h-16 w-full resize-y rounded-lg border border-blue-200 bg-white px-2 py-1.5 text-[11px] leading-4 text-blue-950 outline-none placeholder:text-blue-900/45 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           id={`review-observations-${question.id}`}
           maxLength={2000}
           onChange={(event) => {
@@ -577,9 +434,6 @@ function QuestionReviewPanel({
           placeholder="Adiciona comentários ou sugestões..."
           value={observations}
         />
-        <p className="mt-1 text-right text-[10px] text-blue-900/55">
-          {observations.length}/2000
-        </p>
         {saveError && (
           <p
             className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
@@ -597,7 +451,7 @@ function QuestionReviewPanel({
           </p>
         )}
         <button
-          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0055cc] px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0055cc] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!selectedStatus || isSaving}
           onClick={saveAssessment}
           type="button"
@@ -607,16 +461,16 @@ function QuestionReviewPanel({
         </button>
       </section>
 
-      <section className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#102d5f]">
+      <section className="min-h-0 rounded-2xl border border-blue-100 bg-white p-3 shadow-sm">
+        <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-[#102d5f]">
           <BookOpen
             aria-hidden="true"
             className="text-blue-700"
-            size={19}
+            size={17}
           />
           Alinhamento Curricular
         </h2>
-        <ul className="space-y-2.5 text-xs">
+        <ul className="space-y-1.5 text-[11px] leading-4">
           <li className="flex items-start gap-2">
             <CheckCircle2
               aria-hidden="true"
@@ -650,9 +504,6 @@ function QuestionReviewPanel({
             </li>
           ))}
         </ul>
-        <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] leading-5 text-blue-900/75">
-          A avaliação fica registada no histórico desta pergunta.
-        </div>
       </section>
     </aside>
     </>
@@ -668,6 +519,7 @@ function TeacherDashboardPage() {
   )
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedTopic, setSelectedTopic] = useState('all')
+  const [questionPage, setQuestionPage] = useState(1)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -725,11 +577,33 @@ function TeacherDashboardPage() {
       )
       return matchesTopic && searchableText.includes(normalizedSearchTerm)
     })
+  useEffect(() => {
+    setQuestionPage(1)
+  }, [searchTerm, selectedTopic])
+
+  const pageCount = Math.max(
+    1,
+    Math.ceil(filteredQuestions.length / QUESTIONS_PER_PAGE),
+  )
+  const currentPage = Math.min(questionPage, pageCount)
+  const pageQuestions = filteredQuestions.slice(
+    (currentPage - 1) * QUESTIONS_PER_PAGE,
+    currentPage * QUESTIONS_PER_PAGE,
+  )
+  const visiblePageCount = Math.min(pageCount, 6)
+  const firstVisiblePage = Math.max(
+    1,
+    Math.min(currentPage - 2, pageCount - visiblePageCount + 1),
+  )
+  const visiblePages = Array.from(
+    { length: visiblePageCount },
+    (_, index) => firstVisiblePage + index,
+  )
   const selectedQuestion =
-    filteredQuestions.find(
+    pageQuestions.find(
       ({ question }) => question.id === selectedQuestionId,
     )?.question ??
-    filteredQuestions[0]?.question ??
+    pageQuestions[0]?.question ??
     null
   const selectedQuestionNumber = selectedQuestion
     ? questions.findIndex((question) => question.id === selectedQuestion.id) + 1
@@ -834,6 +708,15 @@ function TeacherDashboardPage() {
     })
   }
 
+  function changeQuestionPage(page: number) {
+    const nextPage = Math.max(1, Math.min(page, pageCount))
+    setQuestionPage(nextPage)
+    setSelectedQuestionId(
+      filteredQuestions[(nextPage - 1) * QUESTIONS_PER_PAGE]?.question.id ??
+        null,
+    )
+  }
+
   return (
     <section
       aria-busy={isLoading}
@@ -855,8 +738,8 @@ function TeacherDashboardPage() {
           <SummaryCard key={card.label} {...card} />
         ))}
       </div>
-      <div className="mt-6 grid w-full items-start gap-3 lg:grid-cols-[minmax(300px,0.82fr)_minmax(0,1.4fr)] xl:grid-cols-[minmax(250px,0.82fr)_minmax(380px,1.5fr)_minmax(240px,0.85fr)]">
-        <section className="min-w-0 overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm">
+      <div className="mt-6 grid w-full items-start gap-3 lg:grid-cols-[minmax(300px,0.82fr)_minmax(0,1.4fr)] xl:grid-cols-[minmax(250px,0.82fr)_minmax(380px,1.1fr)_minmax(240px,0.7fr)]">
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm xl:flex xl:h-[505px] xl:min-h-0 xl:flex-col">
           <header className="border-b border-blue-100 p-3">
             <h2 className="flex items-center gap-2 text-sm font-bold text-[#102d5f]">
               <ListChecks aria-hidden="true" className="text-[#0055cc]" size={18} />
@@ -907,8 +790,9 @@ function TeacherDashboardPage() {
               Nenhuma pergunta corresponde à pesquisa ou ao tema selecionado.
             </p>
           ) : (
-            <ol className="max-h-[min(56vh,620px)] divide-y divide-blue-50 overflow-y-auto">
-              {filteredQuestions.map(({ question, number }) => {
+            <>
+            <ol className="divide-y divide-blue-50">
+              {pageQuestions.map(({ question, number }) => {
                 const isSelected = question.id === selectedQuestion?.id
                 const statusLabel = {
                   pending: 'Em análise',
@@ -962,6 +846,48 @@ function TeacherDashboardPage() {
                 )
               })}
             </ol>
+            {pageCount > 1 && (
+              <nav
+                aria-label="Paginação das perguntas"
+                className="flex w-full items-center justify-center gap-1 border-t border-blue-100 px-2 py-2 xl:mt-auto"
+              >
+                <button
+                  aria-label="Página anterior"
+                  className="grid h-7 w-7 place-items-center rounded-lg border border-blue-200 text-blue-800 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  disabled={currentPage === 1}
+                  onClick={() => changeQuestionPage(currentPage - 1)}
+                  type="button"
+                >
+                  <ChevronLeft aria-hidden="true" size={14} />
+                </button>
+                {visiblePages.map((page) => (
+                  <button
+                    aria-current={page === currentPage ? 'page' : undefined}
+                    aria-label={`Página ${page}`}
+                    className={`grid h-7 min-w-7 place-items-center rounded-lg border px-1 text-[10px] font-semibold transition-colors ${
+                      page === currentPage
+                        ? 'border-blue-300 bg-blue-100 text-blue-900'
+                        : 'border-blue-200 text-blue-800 hover:bg-blue-50'
+                    }`}
+                    key={page}
+                    onClick={() => changeQuestionPage(page)}
+                    type="button"
+                  >
+                    {page}
+                  </button>
+                ))}
+                <button
+                  aria-label="Próxima página"
+                  className="grid h-7 w-7 place-items-center rounded-lg border border-blue-200 text-blue-800 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  disabled={currentPage === pageCount}
+                  onClick={() => changeQuestionPage(currentPage + 1)}
+                  type="button"
+                >
+                  <ChevronRight aria-hidden="true" size={14} />
+                </button>
+              </nav>
+            )}
+            </>
           )}
         </section>
         {selectedQuestion && selectedQuestionNumber !== null && (

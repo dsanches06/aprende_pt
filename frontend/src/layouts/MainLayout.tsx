@@ -4,12 +4,14 @@ import Sidebar from '../components/Sidebar'
 
 function MainLayout() {
   return (
-    <div className="flex min-h-screen w-full bg-white">
+    <div className="relative flex min-h-screen w-full bg-white">
       <Sidebar />
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 flex-col pb-[30px]">
         <Outlet />
-        <FeatureWave />
       </main>
+      <div className="absolute inset-x-0 bottom-0">
+        <FeatureWave />
+      </div>
     </div>
   )
 }

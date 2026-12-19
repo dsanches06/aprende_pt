@@ -239,10 +239,6 @@ describe("serviços da API", () => {
       observations: "Tudo correto.",
       reviewedAt: "2026-12-19T16:45:00.000Z",
     };
-    const history = [{
-      ...assessment,
-      reviewerName: "Professora Exemplo",
-    }];
     const decision = {
       contentIds: [1],
       decision: "approve" as const,
@@ -259,7 +255,6 @@ describe("serviços da API", () => {
         stats,
       },
       assessment,
-      history,
       update,
       update,
       update,
@@ -306,9 +301,6 @@ describe("serviços da API", () => {
       ),
     ).resolves.toEqual(assessment);
     await expect(
-      curriculumReviewService.listHistory("teacher-token", 3),
-    ).resolves.toEqual(history);
-    await expect(
       curriculumReviewService.updateContent(
         "teacher-token",
         1,
@@ -338,7 +330,6 @@ describe("serviços da API", () => {
     expect(fetchMock.mock.calls.map(([url]) => requestPath(url))).toEqual([
       "/api/teacher/review-queue",
       "/api/teacher/review/questions/3/assessment",
-      "/api/teacher/review/questions/3/history",
       "/api/teacher/review/1",
       "/api/teacher/review/1/exercises/2",
       "/api/teacher/review/1/questions/3",
@@ -355,7 +346,7 @@ describe("serviços da API", () => {
     expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(
       JSON.stringify({ status: "validated", observations: "Tudo correto." }),
     );
-    expect(fetchMock.mock.calls[6]?.[1]?.body).toBe(
+    expect(fetchMock.mock.calls[5]?.[1]?.body).toBe(
       JSON.stringify({ contentIds: [1], decision: "approve" }),
     );
   });

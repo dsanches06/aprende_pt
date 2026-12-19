@@ -9,7 +9,6 @@ import { getSidebarMenuItems } from './sidebarMenuItems'
 function Sidebar() {
   const [collapsed, setCollapsed] = useState(false)
   const { session } = useAuth()
-  const isTeacher = session?.user.userType === 'teacher'
   const menuItems = getSidebarMenuItems(session?.user.userType ?? null)
   const activeItemClass = 'bg-[#0055CC]/10 text-[#0055CC]'
   const inactiveItemClass = 'text-blue-950 hover:bg-[#0055CC]/10 hover:text-[#0055CC]'
@@ -17,7 +16,9 @@ function Sidebar() {
   return (
     <aside
       className={`flex shrink-0 flex-col border-r border-blue-100 bg-gradient-to-b from-white to-blue-50 transition-[width] duration-100 ease-in-out ${
-        collapsed ? 'w-20 p-2' : 'w-[clamp(9rem,18vw,13rem)] p-2 sm:p-3'
+        collapsed
+          ? 'w-20 p-2'
+          : 'w-[clamp(9rem,18vw,13rem)] p-2 sm:p-3 sm:pb-2'
       }`}
     >
       <Link
@@ -66,7 +67,7 @@ function Sidebar() {
         id="primary-navigation"
       >
         <ul className="space-y-1 text-[10px] font-medium sm:text-xs">
-          {menuItems.map(({ label, to, Icon, selected }) => (
+          {menuItems.map(({ label, to, Icon }) => (
             <li key={label}>
               {to ? (
                 <NavLink
@@ -77,9 +78,7 @@ function Sidebar() {
                       collapsed
                         ? 'w-full justify-center px-0'
                         : 'gap-1.5 pl-3 pr-1.5 sm:gap-2 sm:pl-3.5 sm:pr-2',
-                      (isActive && !isTeacher) || selected
-                        ? activeItemClass
-                        : inactiveItemClass,
+                      isActive ? activeItemClass : inactiveItemClass,
                     ].join(' ')
                   }
                   end={to === '/'}
@@ -98,7 +97,7 @@ function Sidebar() {
                     collapsed
                       ? 'w-full justify-center px-0'
                       : 'gap-1.5 pl-3 pr-1.5 sm:gap-2 sm:pl-3.5 sm:pr-2',
-                    selected ? activeItemClass : inactiveItemClass,
+                    inactiveItemClass,
                   ].join(' ')}
                   title={collapsed ? label : undefined}
                 >

@@ -16,7 +16,6 @@ type MenuItem = {
   label: string
   to?: string
   Icon: LucideIcon
-  selected?: boolean
 }
 
 const publicMenuItems: MenuItem[] = [
@@ -40,7 +39,7 @@ const teacherMenuItems: MenuItem[] = [
   { label: 'Planos de Estudo', Icon: BookOpen },
   { label: 'Avaliações', Icon: ClipboardCheck },
   { label: 'Análises', Icon: BarChart3 },
-  { label: 'Painel do Professor', to: '/professor', Icon: UserRound, selected: true },
+  { label: 'Painel do Professor', to: '/professor', Icon: UserRound },
   { label: 'Sobre', to: '/sobre', Icon: Info },
 ]
 
