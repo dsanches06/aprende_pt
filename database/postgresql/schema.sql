@@ -21,6 +21,10 @@ CREATE TABLE IF NOT EXISTS users (
         CHECK (status IN ('active', 'inactive', 'suspended'))
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_single_teacher
+    ON users (user_type)
+    WHERE user_type = 'teacher';
+
 /* =========================================================================
    2. CURRÍCULO E PERFIS DE ALUNO
    ========================================================================= */

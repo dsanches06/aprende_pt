@@ -27,6 +27,11 @@ export type CurriculumExerciseDraft = {
   questions: CurriculumQuestionDraft[];
 };
 
+export type CurriculumExerciseFields = Omit<
+  CurriculumExerciseDraft,
+  "questions"
+>;
+
 /** Explicação original e exercícios de um subtema. */
 export type CurriculumContentDraft = {
   title: string;
@@ -36,6 +41,8 @@ export type CurriculumContentDraft = {
   difficulty: CurriculumDifficulty;
   exercises: CurriculumExerciseDraft[];
 };
+
+export type CurriculumContentFields = Omit<CurriculumContentDraft, "exercises">;
 
 /** Objetivo curricular com referência à página de origem. */
 export type CurriculumObjectiveDraft = {
@@ -144,7 +151,7 @@ function requireStringArray(
 }
 
 /** Valida uma pergunta e confirma que a resposta corresponde ao seu tipo. */
-function parseQuestion(
+export function parseCurriculumQuestionDraft(
   value: unknown,
   path: string,
 ): CurriculumQuestionDraft {
@@ -218,6 +225,18 @@ function parseQuestion(
 }
 
 /** Valida um exercício e todas as respetivas perguntas. */
+export function parseCurriculumExerciseFields(
+  value: unknown,
+  path = "exercise",
+): CurriculumExerciseFields {
+  const record = requireRecord(value, path);
+  return {
+    title: requireString(record.title, `${path}.title`, 255),
+    instructions: requireString(record.instructions, `${path}.instructions`),
+    difficulty: requireDifficulty(record.difficulty, `${path}.difficulty`),
+  };
+}
+
 function parseExercise(
   value: unknown,
   path: string,
@@ -225,11 +244,10 @@ function parseExercise(
   const record = requireRecord(value, path);
 
   return {
-    title: requireString(record.title, `${path}.title`, 255),
-    instructions: requireString(record.instructions, `${path}.instructions`),
-    difficulty: requireDifficulty(record.difficulty, `${path}.difficulty`),
+    ...parseCurriculumExerciseFields(record, path),
     questions: requireArray(record.questions, `${path}.questions`, 20).map(
-      (question, index) => parseQuestion(question, `${path}.questions[${index}]`),
+      (question, index) =>
+        parseCurriculumQuestionDraft(question, `${path}.questions[${index}]`),
     ),
   };
 }
@@ -252,8 +270,28 @@ function parseContent(
     ),
     difficulty: requireDifficulty(record.difficulty, `${path}.difficulty`),
     exercises: requireArray(record.exercises, `${path}.exercises`, 10).map(
-      (exercise, index) => parseExercise(exercise, `${path}.exercises[${index}]`),
+      (exercise, index) =>
+        parseExercise(exercise, `${path}.exercises[${index}]`),
     ),
+  };
+}
+
+/** Valida os campos de conteúdo editáveis pela interface de revisão. */
+export function parseCurriculumContentFields(
+  value: unknown,
+  path = "content",
+): CurriculumContentFields {
+  const record = requireRecord(value, path);
+  return {
+    title: requireString(record.title, `${path}.title`, 255),
+    explanation: requireString(record.explanation, `${path}.explanation`),
+    examples: requireStringArray(record.examples, `${path}.examples`, 10),
+    learningObjectives: requireStringArray(
+      record.learningObjectives,
+      `${path}.learningObjectives`,
+      20,
+    ),
+    difficulty: requireDifficulty(record.difficulty, `${path}.difficulty`),
   };
 }
 

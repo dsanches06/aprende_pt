@@ -1,0 +1,317 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import bcrypt from "bcryptjs";
+import { buildApp } from "../../src/app.js";
+import type { AuthRepository, AuthUser } from "../../src/modules/auth/auth.types.js";
+import type { CurriculumContentUpdate } from "../../src/modules/curriculum/curriculum-review.types.js";
+import type { CurriculumReviewRepository } from "../../src/modules/curriculum/curriculum-review.types.js";
+
+const jwtSecret = "test-secret-with-more-than-thirty-two-characters";
+const passwordHash = await bcrypt.hash("correct-password", 4);
+const teacher: AuthUser = {
+  id: 12,
+  name: "Professora Exemplo",
+  email: "professora@example.pt",
+  passwordHash,
+  userType: "teacher",
+  status: "active",
+};
+const student: AuthUser = {
+  ...teacher,
+  id: 13,
+  email: "aluno@example.pt",
+  userType: "student",
+};
+const inactiveTeacher: AuthUser = {
+  ...teacher,
+  id: 14,
+  email: "inativa@example.pt",
+  status: "inactive",
+};
+const users = [teacher, student, inactiveTeacher];
+const decisions: Array<{ ids: number[]; decision: "approve" | "reject" }> = [];
+let questionUpdates = 0;
+let exerciseUpdates = 0;
+const contentUpdates: Array<{ id: number; content: CurriculumContentUpdate }> = [];
+
+const authRepository: AuthRepository = {
+  findByEmail: async (email) =>
+    users.find((user) => user.email === email) ?? null,
+  findById: async (id) => users.find((user) => user.id === id) ?? null,
+};
+
+const reviewRepository: CurriculumReviewRepository = {
+  list: async () => [],
+  updateContent: async (id, content) => {
+    contentUpdates.push({ id, content });
+    return true;
+  },
+  updateExercise: async () => {
+    exerciseUpdates += 1;
+    return true;
+  },
+  updateQuestion: async () => {
+    questionUpdates += 1;
+    return true;
+  },
+  decide: async (ids, decision) => {
+    decisions.push({ ids, decision });
+  },
+};
+
+function createTestApp() {
+  return buildApp({
+    sources: {
+      list: async () => [],
+      findById: async () => null,
+    },
+    auth: authRepository,
+    curriculumReview: reviewRepository,
+    jwtSecret,
+  });
+}
+
+async function login(app: ReturnType<typeof createTestApp>): Promise<string> {
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/auth/login",
+    payload: {
+      email: teacher.email,
+      password: "correct-password",
+    },
+  });
+  assert.equal(response.statusCode, 200);
+  return response.json().data.token as string;
+}
+
+test("login docente devolve JWT sem expor o hash da palavra-passe", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/auth/login",
+    payload: {
+      email: "  PROFESSORA@example.pt ",
+      password: "correct-password",
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().data.user.userType, "teacher");
+  assert.equal(typeof response.json().data.token, "string");
+  assert.equal(JSON.stringify(response.json()).includes("passwordHash"), false);
+});
+
+test("contas sem papel de professor não conseguem iniciar sessão docente", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/auth/login",
+    payload: {
+      email: student.email,
+      password: "correct-password",
+    },
+  });
+
+  assert.equal(response.statusCode, 401);
+  assert.equal(response.json().error.code, "INVALID_CREDENTIALS");
+});
+
+test("JWT de estudante ou conta inativa não autoriza a fila docente", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+  await app.ready();
+
+  const studentToken = app.jwt.sign({ sub: String(student.id) });
+  const studentResponse = await app.inject({
+    method: "GET",
+    url: "/api/teacher/review-queue",
+    headers: { authorization: `Bearer ${studentToken}` },
+  });
+  assert.equal(studentResponse.statusCode, 403);
+
+  const inactiveToken = app.jwt.sign({ sub: String(inactiveTeacher.id) });
+  const inactiveResponse = await app.inject({
+    method: "GET",
+    url: "/api/teacher/review-queue",
+    headers: { authorization: `Bearer ${inactiveToken}` },
+  });
+  assert.equal(inactiveResponse.statusCode, 401);
+});
+
+test("fila de revisão exige JWT e papel docente ativo", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+
+  const unauthorized = await app.inject({
+    method: "GET",
+    url: "/api/teacher/review-queue",
+  });
+  assert.equal(unauthorized.statusCode, 401);
+
+  const token = await login(app);
+  const authorized = await app.inject({
+    method: "GET",
+    url: "/api/teacher/review-queue",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(authorized.statusCode, 200);
+  assert.deepEqual(authorized.json(), { data: [] });
+});
+
+test("CORS permite a origem configurada do frontend", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+
+  const response = await app.inject({
+    method: "OPTIONS",
+    url: "/api/auth/login",
+    headers: {
+      origin: "http://localhost:5173",
+      "access-control-request-method": "POST",
+    },
+  });
+
+  assert.equal(response.statusCode, 204);
+  assert.equal(
+    response.headers["access-control-allow-origin"],
+    "http://localhost:5173",
+  );
+});
+
+test("edição de conteúdo valida os campos e persiste o rascunho", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+  const token = await login(app);
+  const updatesBefore = contentUpdates.length;
+
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/api/teacher/review/21",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      title: "Distribuição de probabilidade",
+      explanation: "Explicação revista.",
+      examples: ["Exemplo revisto."],
+      learningObjectives: ["Calcular valores esperados."],
+      difficulty: "medium",
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(contentUpdates[updatesBefore], {
+    id: 21,
+    content: {
+      title: "Distribuição de probabilidade",
+      explanation: "Explicação revista.",
+      examples: ["Exemplo revisto."],
+      learningObjectives: ["Calcular valores esperados."],
+      difficulty: "medium",
+    },
+  });
+
+  const invalid = await app.inject({
+    method: "PATCH",
+    url: "/api/teacher/review/21",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      title: "",
+      explanation: "Explicação revista.",
+      examples: ["Exemplo revisto."],
+      learningObjectives: ["Calcular valores esperados."],
+      difficulty: "medium",
+    },
+  });
+  assert.equal(invalid.statusCode, 400);
+  assert.equal(contentUpdates.length, updatesBefore + 1);
+});
+
+test("edições de perguntas passam pela validação curricular", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+  const token = await login(app);
+  const updatesBefore = questionUpdates;
+
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/api/teacher/review/21/questions/34",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      prompt: "Qual é o resultado?",
+      type: "multiple_choice",
+      options: ["2,5", " 2,5 "],
+      correctAnswer: "2,5",
+      explanationAnswer: "O resultado é 2,5.",
+      score: 1,
+    },
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.json().error.code, "INVALID_QUESTION");
+  assert.equal(questionUpdates, updatesBefore);
+});
+
+test("edição de exercício valida e guarda os seus campos curriculares", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+  const token = await login(app);
+  const updatesBefore = exerciseUpdates;
+
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/api/teacher/review/21/exercises/34",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      title: "Exercício revisto",
+      instructions: "Apresenta os cálculos.",
+      difficulty: "medium",
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(exerciseUpdates, updatesBefore + 1);
+
+  const invalid = await app.inject({
+    method: "PATCH",
+    url: "/api/teacher/review/21/exercises/34",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      title: "Exercício revisto",
+      instructions: "Apresenta os cálculos.",
+      difficulty: "very_hard",
+    },
+  });
+  assert.equal(invalid.statusCode, 400);
+  assert.equal(exerciseUpdates, updatesBefore + 1);
+});
+
+test("decisões em lote validam IDs e encaminham a ação ao repositório", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+  const token = await login(app);
+  const decisionsBefore = decisions.length;
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/teacher/review/decisions",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { contentIds: [4, 8], decision: "approve" },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(decisions[decisionsBefore], {
+    ids: [4, 8],
+    decision: "approve",
+  });
+
+  const invalid = await app.inject({
+    method: "POST",
+    url: "/api/teacher/review/decisions",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { contentIds: [4, 4], decision: "approve" },
+  });
+  assert.equal(invalid.statusCode, 400);
+});

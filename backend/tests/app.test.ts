@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildApp } from "../src/app.js";
+import type { AuthRepository } from "../src/modules/auth/auth.types.js";
+import type { CurriculumReviewRepository } from "../src/modules/curriculum/curriculum-review.types.js";
 import type {
   EducationalSource,
   SourceRepository,
@@ -44,9 +46,31 @@ function createTestRepository(
   };
 }
 
+const authRepository: AuthRepository = {
+  findByEmail: async () => null,
+  findById: async () => null,
+};
+
+const curriculumReviewRepository: CurriculumReviewRepository = {
+  list: async () => [],
+  updateContent: async () => false,
+  updateExercise: async () => false,
+  updateQuestion: async () => false,
+  decide: async () => undefined,
+};
+
+function createTestApp() {
+  return buildApp({
+    sources: createTestRepository(),
+    auth: authRepository,
+    curriculumReview: curriculumReviewRepository,
+    jwtSecret: "test-secret-with-more-than-thirty-two-characters",
+  });
+}
+
 /** Confirma que o health check responde sem consultar o repositório. */
 test("GET /health indica que a API está disponível", async (t) => {
-  const app = buildApp({ sources: createTestRepository() });
+  const app = createTestApp();
   t.after(async () => app.close());
 
   const response = await app.inject({ method: "GET", url: "/health" });
@@ -57,7 +81,7 @@ test("GET /health indica que a API está disponível", async (t) => {
 
 /** Confirma que a rota lista os dados fornecidos pelo repositório. */
 test("GET /api/sources devolve as fontes do repositório", async (t) => {
-  const app = buildApp({ sources: createTestRepository() });
+  const app = createTestApp();
   t.after(async () => app.close());
 
   const response = await app.inject({
@@ -72,7 +96,7 @@ test("GET /api/sources devolve as fontes do repositório", async (t) => {
 
 /** Confirma a consulta individual de uma fonte pelo ID. */
 test("GET /api/sources/:id devolve a fonte pelo ID", async (t) => {
-  const app = buildApp({ sources: createTestRepository() });
+  const app = createTestApp();
   t.after(async () => app.close());
 
   const response = await app.inject({
@@ -86,7 +110,7 @@ test("GET /api/sources/:id devolve a fonte pelo ID", async (t) => {
 
 /** Confirma que um ID válido sem correspondência devolve 404. */
 test("GET /api/sources/:id devolve 404 para uma fonte inexistente", async (t) => {
-  const app = buildApp({ sources: createTestRepository() });
+  const app = createTestApp();
   t.after(async () => app.close());
 
   const response = await app.inject({
@@ -105,7 +129,7 @@ test("GET /api/sources/:id devolve 404 para uma fonte inexistente", async (t) =>
 
 /** Confirma que IDs não numéricos são rejeitados com 400. */
 test("GET /api/sources/:id rejeita IDs inválidos", async (t) => {
-  const app = buildApp({ sources: createTestRepository() });
+  const app = createTestApp();
   t.after(async () => app.close());
 
   const response = await app.inject({

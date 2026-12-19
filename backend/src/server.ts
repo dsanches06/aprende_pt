@@ -1,5 +1,7 @@
 import { buildApp } from "./app.js";
 import { createDatabasePool } from "./database/pool.js";
+import { createAuthRepository } from "./modules/auth/auth.repository.js";
+import { createCurriculumReviewRepository } from "./modules/curriculum/curriculum-review.repository.js";
 import { createSourceRepository } from "./modules/sources/source.repository.js";
 
 /** Porta HTTP configurável, com 3000 como valor local padrão. */
@@ -10,6 +12,9 @@ const host = process.env.HOST ?? "127.0.0.1";
 
 /** URL de ligação à base PostgreSQL, carregada do ambiente. */
 const databaseUrl = process.env.DATABASE_URL;
+const jwtSecret = process.env.JWT_SECRET;
+const frontendOrigin =
+  process.env.FRONTEND_ORIGIN ?? "http://localhost:5173";
 
 // Evita iniciar o servidor com uma porta fora do intervalo TCP válido.
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -19,6 +24,11 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 // A aplicação depende do PostgreSQL e não inicia sem uma ligação configurada.
 if (!databaseUrl) {
   throw new Error("DATABASE_URL tem de estar definida para iniciar a API.");
+}
+if (!jwtSecret || jwtSecret.length < 32) {
+  throw new Error(
+    "JWT_SECRET tem de estar definida com pelo menos 32 caracteres para iniciar a API.",
+  );
 }
 
 /** Pool partilhado de ligações PostgreSQL usado durante a execução da API. */
@@ -31,6 +41,10 @@ await pool.query("SELECT 1");
 const app = buildApp({
   logger: true,
   sources: createSourceRepository(pool),
+  auth: createAuthRepository(pool),
+  curriculumReview: createCurriculumReviewRepository(pool),
+  jwtSecret,
+  frontendOrigin,
 });
 
 // Fecha as ligações PostgreSQL quando a aplicação termina.

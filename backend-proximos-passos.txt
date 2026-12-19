@@ -12,6 +12,9 @@ ESTADO ATUAL
 - O robots.txt do OpenStax restringe /books/ ao GPTBot; não tentar consultar esses livros. A página inicial não comprova licença específica de cada livro nem adequação ao currículo português.
 - Não foi possível confirmar regras para Khan Academy (robots.txt devolveu uma página de erro), Rede de Bibliotecas Escolares (HTTP 404) ou Diário da República (robots.txt redirecionou para uma página de erro). Não consultar conteúdo desses hosts até confirmar as regras.
 - O fluxo de geração curricular em lote está implementado: Gemini principal, segundo modelo Gemini e Groq 20b/120b como fallback para falhas transitórias ou respostas incompatíveis com o esquema. Produz objetivos, conteúdos e exercícios originais em rascunho; não publica automaticamente.
+- API de revisão docente para portfólio implementada: login JWT apenas para a única conta teacher ativa, edição de conteúdo/exercícios/perguntas, fila protegida e decisões em lote. Aprovar publica conteúdo e exercícios; rejeitar arquiva. Os papéis continuam apenas `teacher` e `student`; não existe papel `admin` nem registo público de professores. A interface de revisão fica para a etapa seguinte, a partir do mockup do frontend.
+- Para criar a única conta teacher local, executar `npm run create:teacher` em `backend/` com `DATABASE_URL` configurada; a palavra-passe é pedida sem eco no terminal. Configurar `JWT_SECRET` com pelo menos 32 caracteres aleatórios e `FRONTEND_ORIGIN` com a origem exata do frontend.
+- Em bases já criadas, reexecutar `database/postgresql/schema.sql` para aplicar o índice único que impede mais do que uma conta teacher; se já houver duplicados, resolver antes da aplicação.
 - Recolha DGE concluída em 19/12/2026: 112 referências registadas, sem PDFs licenciados transferidos. A referência oficial de Matemática A do 12.º ano tem ID 35, licença não declarada, estado pending e zero páginas extraídas.
 - O arquivo EduQA permanece sem consulta ao índice S3 porque o respetivo robots.txt devolve HTTP 403. O link do índice está guardado como metadado; ainda não há links individuais de provas no catálogo.
 - Geração por referência curricular executada para Matemática A do 12.º ano: 3 temas obrigatórios, 12 subtemas, 12 conteúdos, 12 exercícios e 36 perguntas. O trabalho 7 está em review_required; os conteúdos continuam em draft. Foram corrigidas perguntas ambíguas ou incorretas e reforçada a cobertura do valor esperado, mas o conjunto ainda exige revisão de um professor.
@@ -21,8 +24,8 @@ ESTADO ATUAL
 
 PRÓXIMAS ETAPAS
 1. Pedir a um professor de Matemática para rever as 36 perguntas, respostas e explicações; confirmar rigor, alinhamento curricular e português europeu antes de qualquer publicação.
-2. Implementar validação matemática automatizada para os tipos de exercício suportados; manter a revisão humana obrigatória para problemas que não possam ser verificados deterministicamente.
-3. Criar uma API/interface de revisão para professores aprovarem, editarem ou rejeitarem rascunhos em lote.
+2. Expandir a validação matemática automatizada para mais tipos de exercício; o verificador atual só confere contas aritméticas explícitas e opções duplicadas. Manter a revisão humana obrigatória.
+3. Implementar a interface docente de revisão a partir do mockup existente; testar o fluxo com uma conta docente local e validar alterações na base de dados antes de qualquer publicação.
 4. Confirmar com cada escola qual dos temas opcionais de Matemática A deve ser incluído antes de gerar esse conteúdo.
 5. Reavaliar o acesso aos robots.txt do arquivo S3 da EduQA e do Estudo Autónomo; não consultar recursos enquanto as regras não puderem ser confirmadas.
 6. Quando o arquivo EduQA ficar acessível, recolher apenas links e metadados das provas. Confirmar licença por PDF antes de qualquer transferência ou importação.
