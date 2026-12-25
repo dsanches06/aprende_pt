@@ -109,13 +109,27 @@ const curriculumReviewRoutes: FastifyPluginAsync<
         });
       }
 
-      reply.hijack();
-      reply.raw.writeHead(200, {
+      const headers: Record<string, string | string[]> = {};
+      for (const [name, value] of Object.entries(reply.getHeaders())) {
+        if (typeof value === "number") {
+          headers[name] = String(value);
+        } else if (typeof value === "string") {
+          headers[name] = value;
+        } else if (
+          Array.isArray(value) &&
+          value.every((item): item is string => typeof item === "string")
+        ) {
+          headers[name] = value;
+        }
+      }
+      Object.assign(headers, {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         Connection: "keep-alive",
         "X-Accel-Buffering": "no",
       });
+      reply.hijack();
+      reply.raw.writeHead(200, headers);
       reply.raw.write(": connected\n\n");
 
       const sendEvent = (event: string, data: unknown) => {

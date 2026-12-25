@@ -177,7 +177,10 @@ test("chat docente transmite a resposta e recorre ao Groq se o Gemini falhar", a
   const response = await app.inject({
     method: "POST",
     url: "/api/teacher/review/questions/42/chat",
-    headers: { authorization: `Bearer ${token}` },
+    headers: {
+      authorization: `Bearer ${token}`,
+      origin: "http://localhost:5173",
+    },
     payload: {
       question: {
         prompt: "Quanto é 2+2?",
@@ -195,6 +198,10 @@ test("chat docente transmite a resposta e recorre ao Groq se o Gemini falhar", a
   });
 
   assert.equal(response.statusCode, 200);
+  assert.equal(
+    response.headers["access-control-allow-origin"],
+    "http://localhost:5173",
+  );
   assert.match(response.body, /event: chunk\ndata: \{"text":"resposta parcial"\}/);
   assert.match(response.body, /event: reset\ndata: \{\}/);
   assert.match(response.body, /event: chunk\ndata: \{"text":"Porque 2 \+ 2 "\}/);
