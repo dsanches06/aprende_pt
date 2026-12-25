@@ -17,6 +17,11 @@ import {
   isRecord,
   parsePositiveId,
 } from "../../utils/validation.js";
+import type { StreamingTextGenerationProvider } from "./ai/ai-provider.js";
+import {
+  parseTeacherReviewChatInput,
+  streamTeacherReviewAI,
+} from "./ai/teacher-review-chat.js";
 
 const DEFAULT_REVIEW_PAGE_SIZE = 10;
 const MAX_REVIEW_PAGE_SIZE = 100;
@@ -58,6 +63,7 @@ function isReviewQueueFilter(
 type CurriculumReviewRouteOptions = {
   authRepository: AuthRepository;
   repository: CurriculumReviewRepository;
+  aiProviders?: StreamingTextGenerationProvider[];
 };
 
 /** Rotas autenticadas de consulta e decisão sobre rascunhos curriculares. */
@@ -66,6 +72,79 @@ const curriculumReviewRoutes: FastifyPluginAsync<
 > = async (app, options) => {
   /** Verificação docente partilhada pelas rotas de revisão. */
   const preHandler = requireTeacher(options.authRepository);
+
+  app.post<{
+    Params: { questionId: string };
+    Body: unknown;
+  }>(
+    "/api/teacher/review/questions/:questionId/chat",
+    { preHandler },
+    async (request, reply) => {
+      const questionId = parsePositiveId(request.params.questionId);
+      if (questionId === undefined) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_QUESTION_ID",
+            message: "O identificador da pergunta tem de ser positivo.",
+          },
+        });
+      }
+
+      if (!options.aiProviders?.length) {
+        return reply.code(503).send({
+          error: {
+            code: "TEACHER_AI_CHAT_UNAVAILABLE",
+            message: "O chat com IA não está configurado neste ambiente.",
+          },
+        });
+      }
+
+      let input: ReturnType<typeof parseTeacherReviewChatInput>;
+      try {
+        input = parseTeacherReviewChatInput(request.body);
+      } catch (error) {
+        if (!(error instanceof Error)) throw error;
+        return reply.code(400).send({
+          error: { code: "INVALID_TEACHER_AI_CHAT", message: error.message },
+        });
+      }
+
+      reply.hijack();
+      reply.raw.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
+      });
+      reply.raw.write(": connected\n\n");
+
+      const sendEvent = (event: string, data: unknown) => {
+        if (!reply.raw.destroyed) {
+          reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        }
+      };
+
+      try {
+        await streamTeacherReviewAI(
+          options.aiProviders,
+          input,
+          (chunk) => sendEvent("chunk", { text: chunk }),
+          () => sendEvent("reset", {}),
+        );
+        sendEvent("done", {});
+      } catch (error) {
+        request.log.error({ err: error, questionId }, "Teacher AI chat failed");
+        sendEvent("error", {
+          code: "TEACHER_AI_CHAT_FAILED",
+          message: "A IA não conseguiu responder. Tenta novamente.",
+        });
+      } finally {
+        if (!reply.raw.destroyed) reply.raw.end();
+      }
+
+      return reply;
+    },
+  );
 
   app.get<{
     Querystring: {

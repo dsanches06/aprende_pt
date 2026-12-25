@@ -11,6 +11,7 @@ import studentProfileRoutes from "./modules/student/student-profile.routes.js";
 import type { StudentProfileRepository } from "./modules/student/student-profile.types.js";
 import studentLearningRoutes from "./modules/student/student-learning.routes.js";
 import type { StudentLearningRepository } from "./modules/student/student-learning.types.js";
+import type { StreamingTextGenerationProvider } from "./modules/curriculum/ai/ai-provider.js";
 import { DEFAULT_FRONTEND_ORIGIN } from "./utils/constants.js";
 
 /** Opções de criação da aplicação e dependências necessárias às rotas. */
@@ -21,6 +22,7 @@ type BuildAppOptions = {
   curriculumReview: CurriculumReviewRepository;
   studentProfiles: StudentProfileRepository;
   studentLearning: StudentLearningRepository;
+  curriculumAIProviders?: StreamingTextGenerationProvider[];
   jwtSecret: string;
   frontendOrigin?: string;
 };
@@ -43,6 +45,7 @@ export function buildApp(options: BuildAppOptions) {
   app.register(curriculumReviewRoutes, {
     authRepository: options.auth,
     repository: options.curriculumReview,
+    aiProviders: options.curriculumAIProviders,
   });
   app.register(studentProfileRoutes, {
     authRepository: options.auth,

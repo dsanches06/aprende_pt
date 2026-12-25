@@ -1,4 +1,4 @@
-import { apiRequest } from "./apiClient";
+import { apiRequest, apiStreamRequest } from "./apiClient";
 
 /** Nível de dificuldade usado nos conteúdos curriculares. */
 export type CurriculumDifficulty = "easy" | "medium" | "hard";
@@ -147,6 +147,19 @@ export type CurriculumDecisionResult = {
   updated: number;
 };
 
+export type TeacherAIQuestionContext = Pick<
+  CurriculumReviewQuestionEntry,
+  | "prompt"
+  | "type"
+  | "options"
+  | "correctAnswer"
+  | "explanationAnswer"
+  | "subject"
+  | "schoolYear"
+  | "topic"
+  | "subtopic"
+>;
+
 /** Parâmetros da pesquisa paginada da fila de revisão docente. */
 export type CurriculumReviewQueueOptions = {
   page?: number;
@@ -247,6 +260,22 @@ async function submitDecision(
   );
 }
 
+/** Envia uma dúvida independente e recebe a resposta da IA em streaming. */
+async function streamQuestion(
+  token: string,
+  questionId: number,
+  question: TeacherAIQuestionContext,
+  message: string,
+  onChunk: (text: string) => void,
+  onReset: () => void,
+): Promise<void> {
+  return apiStreamRequest(
+    `/api/teacher/review/questions/${questionId}/chat`,
+    { token, body: { question, message } },
+    { onChunk, onReset },
+  );
+}
+
 /** Operações de revisão curricular protegidas por autenticação docente. */
 export const curriculumReviewService = {
   listQueue,
@@ -255,4 +284,5 @@ export const curriculumReviewService = {
   updateExercise,
   updateQuestion,
   submitDecision,
+  streamQuestion,
 };

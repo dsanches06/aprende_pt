@@ -5,6 +5,8 @@ import { buildApp } from "../../src/app.js";
 import type { AuthRepository, AuthUser } from "../../src/modules/auth/auth.types.js";
 import type { CurriculumContentUpdate } from "../../src/modules/curriculum/curriculum-review.types.js";
 import type { CurriculumReviewRepository } from "../../src/modules/curriculum/curriculum-review.types.js";
+import { AIProviderError } from "../../src/modules/curriculum/ai/errors.js";
+import type { StreamingTextGenerationProvider } from "../../src/modules/curriculum/ai/ai-provider.js";
 import type { StudentProfileRepository } from "../../src/modules/student/student-profile.types.js";
 import type { StudentLearningRepository } from "../../src/modules/student/student-learning.types.js";
 
@@ -112,7 +114,7 @@ const studentLearningRepository: StudentLearningRepository = {
   listAttempts: async () => [],
 };
 
-function createTestApp() {
+function createTestApp(aiProviders?: StreamingTextGenerationProvider[]) {
   return buildApp({
     sources: {
       list: async () => [],
@@ -122,6 +124,7 @@ function createTestApp() {
     curriculumReview: reviewRepository,
     studentProfiles: studentProfileRepository,
     studentLearning: studentLearningRepository,
+    curriculumAIProviders: aiProviders,
     jwtSecret,
   });
 }
@@ -138,6 +141,94 @@ async function login(app: ReturnType<typeof createTestApp>): Promise<string> {
   assert.equal(response.statusCode, 200);
   return response.json().data.token as string;
 }
+
+test("chat docente transmite a resposta e recorre ao Groq se o Gemini falhar", async (t) => {
+  const providerCalls: string[] = [];
+  const providers: StreamingTextGenerationProvider[] = [
+    {
+      name: "Gemini",
+      model: "gemini-test",
+      async streamText(_request, onChunk) {
+        providerCalls.push("Gemini");
+        await onChunk("resposta parcial");
+        throw new AIProviderError(
+          "Gemini temporariamente indisponível.",
+          new Error("Indisponível."),
+          { retryable: true },
+        );
+      },
+    },
+    {
+      name: "Groq",
+      model: "groq-test",
+      async streamText(request, onChunk) {
+        providerCalls.push("Groq");
+        assert.match(request.userPrompt, /2\+2/);
+        assert.match(request.userPrompt, /Por que a resposta é 4/);
+        await onChunk("Porque 2 + 2 ");
+        await onChunk("é igual a 4.");
+      },
+    },
+  ];
+  const app = createTestApp(providers);
+  t.after(async () => app.close());
+  const token = await login(app);
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/teacher/review/questions/42/chat",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      question: {
+        prompt: "Quanto é 2+2?",
+        type: "multiple_choice",
+        options: ["3", "4"],
+        correctAnswer: "4",
+        explanationAnswer: "A soma de 2 com 2 é 4.",
+        subject: "Matemática",
+        schoolYear: "5.º ano",
+        topic: "Números",
+        subtopic: "Adição",
+      },
+      message: "Por que a resposta é 4?",
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /event: chunk\ndata: \{"text":"resposta parcial"\}/);
+  assert.match(response.body, /event: reset\ndata: \{\}/);
+  assert.match(response.body, /event: chunk\ndata: \{"text":"Porque 2 \+ 2 "\}/);
+  assert.match(response.body, /event: chunk\ndata: \{"text":"é igual a 4\."\}/);
+  assert.match(response.body, /event: done\ndata: \{\}/);
+  assert.deepEqual(providerCalls, ["Gemini", "Groq"]);
+
+  const invalidRequest = await app.inject({
+    method: "POST",
+    url: "/api/teacher/review/questions/42/chat",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { question: null, message: "" },
+  });
+  assert.equal(invalidRequest.statusCode, 400);
+});
+
+test("chat docente devolve erro claro quando não há fornecedores configurados", async (t) => {
+  const app = createTestApp();
+  t.after(async () => app.close());
+  const token = await login(app);
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/teacher/review/questions/42/chat",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {},
+  });
+
+  assert.equal(response.statusCode, 503);
+  assert.equal(
+    response.json().error.code,
+    "TEACHER_AI_CHAT_UNAVAILABLE",
+  );
+});
 
 test("login docente devolve JWT sem expor o hash da palavra-passe", async (t) => {
   const app = createTestApp();

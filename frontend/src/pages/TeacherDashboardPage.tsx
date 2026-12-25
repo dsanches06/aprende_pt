@@ -8,10 +8,12 @@ import {
   CircleAlert,
   Clock3,
   ListChecks,
+  MessageCircle,
   Search,
+  Send,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
 import Skeleton from '../components/Skeleton'
 import { useAuth } from '../context/useAuth'
@@ -23,7 +25,7 @@ import {
 } from '../services/curriculumReviewService'
 
 type SummaryCardTone = 'blue' | 'green' | 'orange' | 'purple'
-type ReviewTab = 'review' | 'ai'
+type ReviewTab = 'review' | 'ai' | 'chat'
 const QUESTIONS_PER_PAGE = 6
 
 const reviewTabs: Array<{
@@ -31,8 +33,9 @@ const reviewTabs: Array<{
   label: string
   Icon: LucideIcon
 }> = [
-  { value: 'review', label: 'Revisão da Questão', Icon: CheckCircle2 },
+  { value: 'review', label: 'Revisão', Icon: CheckCircle2 },
   { value: 'ai', label: 'Análise da IA', Icon: BrainCircuit },
+  { value: 'chat', label: 'Chatbot', Icon: MessageCircle },
 ]
 
 const assessmentOptions: Array<{
@@ -338,6 +341,14 @@ function QuestionReviewPanel({
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null)
+  const [chatExchange, setChatExchange] = useState<{
+    question: string
+    answer: string | null
+  } | null>(null)
+  const [chatInput, setChatInput] = useState('')
+  const [isChatSending, setIsChatSending] = useState(false)
+  const [chatError, setChatError] = useState<string | null>(null)
+  const chatEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!saveError && !saveSuccess) return
@@ -349,6 +360,10 @@ function QuestionReviewPanel({
 
     return () => window.clearTimeout(timeoutId)
   }, [saveError, saveSuccess])
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [chatExchange, isChatSending])
 
   const statusLabel = {
     pending: 'Em análise',
@@ -400,6 +415,63 @@ function QuestionReviewPanel({
       )
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  async function sendChatMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const message = chatInput.trim()
+    if (!message || isChatSending) return
+    if (!token) {
+      setChatError('A sessão docente não está disponível.')
+      return
+    }
+
+    setChatExchange({ question: message, answer: null })
+    setIsChatSending(true)
+    setChatError(null)
+
+    try {
+      await curriculumReviewService.streamQuestion(
+        token,
+        question.id,
+        {
+          prompt: question.prompt,
+          type: question.type,
+          options: question.options,
+          correctAnswer: question.correctAnswer,
+          explanationAnswer: question.explanationAnswer,
+          subject: question.subject,
+          schoolYear: question.schoolYear,
+          topic: question.topic,
+          subtopic: question.subtopic,
+        },
+        message,
+        (chunk) => {
+          setChatExchange((current) =>
+            current
+              ? { ...current, answer: `${current.answer ?? ''}${chunk}` }
+              : current,
+          )
+        },
+        () => {
+          setChatExchange((current) =>
+            current ? { ...current, answer: '' } : current,
+          )
+        },
+      )
+      setChatInput('')
+    } catch (error) {
+      setChatExchange((current) =>
+        current ? { ...current, answer: null } : current,
+      )
+      setChatError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível obter uma resposta da IA.',
+      )
+    } finally {
+      setIsChatSending(false)
     }
   }
 
@@ -531,6 +603,120 @@ function QuestionReviewPanel({
               </p>
             </article>
           </div>
+        </div>
+
+        <div
+          aria-hidden={reviewTab !== 'chat'}
+          aria-labelledby="review-tab-chat"
+          className={`col-start-1 row-start-1 flex h-full min-h-0 flex-col ${
+            reviewTab === 'chat' ? 'visible' : 'invisible'
+          }`}
+          id="review-tabpanel-chat"
+          role="tabpanel"
+        >
+          <p className="mb-2 rounded-lg border border-violet-100 bg-violet-50/60 px-3 py-2 text-[11px] leading-4 text-violet-950">
+            Pergunta à IA por que indicou esta resposta. Cada envio é
+            independente e usa apenas esta pergunta e a tua dúvida atual.
+          </p>
+          <div
+            aria-live="polite"
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg border border-blue-100 bg-slate-50 p-3"
+          >
+            {!chatExchange && !isChatSending && (
+              <p className="py-8 text-center text-xs leading-5 text-blue-900/65">
+                Podes perguntar, por exemplo:
+                <br />
+                <span className="font-medium">
+                  «Podes explicar passo a passo como chegaste a esta resposta?»
+                </span>
+              </p>
+            )}
+            {chatExchange && (
+              <>
+                <div className="flex justify-end">
+                  <article className="max-w-[88%] rounded-xl bg-[#0055cc] px-3 py-2 text-xs leading-5 text-white">
+                    <p className="mb-1 text-[10px] font-bold opacity-75">
+                      Professor
+                    </p>
+                    <p className="whitespace-pre-wrap">
+                      {chatExchange.question}
+                    </p>
+                  </article>
+                </div>
+                {chatExchange.answer !== null && (
+                  <div className="flex justify-start">
+                    <article className="max-w-[88%] rounded-xl border border-blue-100 bg-white px-3 py-2 text-xs leading-5 text-blue-950">
+                      <p className="mb-1 text-[10px] font-bold text-blue-700">
+                        IA
+                      </p>
+                      <p className="whitespace-pre-wrap">
+                        {chatExchange.answer}
+                      </p>
+                    </article>
+                  </div>
+                )}
+              </>
+            )}
+            {isChatSending && !chatExchange?.answer && (
+              <div className="flex justify-start">
+                <article
+                  aria-label="A IA está a responder"
+                  className="max-w-[88%] rounded-xl border border-blue-100 bg-white px-3 py-2 text-xs leading-5 text-blue-950"
+                >
+                  <p className="mb-1 text-[10px] font-bold opacity-75">
+                    IA
+                  </p>
+                  <p className="flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 animate-pulse rounded-full bg-[#0055cc]"
+                    />
+                    A IA está a analisar a resposta...
+                  </p>
+                </article>
+              </div>
+            )}
+            <div ref={chatEndRef} />
+          </div>
+          {chatError && (
+            <p className="mt-2 text-xs text-red-700" role="alert">
+              {chatError}
+            </p>
+          )}
+          <form className="mt-2 flex items-center gap-2" onSubmit={sendChatMessage}>
+            <label className="block min-w-0 flex-1">
+              <span className="sr-only">Mensagem para a IA</span>
+              <textarea
+                className="block max-h-28 min-h-10 w-full resize-y rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs leading-4 text-blue-950 outline-none placeholder:text-blue-900/50 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
+                disabled={isChatSending}
+                maxLength={2000}
+                onChange={(event) => {
+                  setChatInput(event.target.value)
+                  setChatError(null)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault()
+                    event.currentTarget.form?.requestSubmit()
+                  }
+                }}
+                placeholder="Escreve a tua dúvida sobre esta resposta..."
+                rows={2}
+                value={chatInput}
+              />
+            </label>
+            <button
+              aria-label="Enviar mensagem à IA"
+              className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#0055cc] text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={isChatSending || !chatInput.trim()}
+              type="submit"
+            >
+              <Send aria-hidden="true" size={16} />
+            </button>
+          </form>
+          <p className="mt-1 text-[10px] text-blue-900/55">
+            A resposta da IA é um apoio à revisão; confirma o raciocínio antes de validar.
+          </p>
         </div>
       </div>
     </section>

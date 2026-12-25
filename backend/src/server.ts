@@ -5,6 +5,10 @@ import { createCurriculumReviewRepository } from "./modules/curriculum/curriculu
 import { createSourceRepository } from "./modules/sources/source.repository.js";
 import { createStudentProfileRepository } from "./modules/student/student-profile.repository.js";
 import { createStudentLearningRepository } from "./modules/student/student-learning.repository.js";
+import {
+  createCurriculumAIProviders,
+  readCurriculumAIConfig,
+} from "./modules/curriculum/ai/providers.js";
 import { DEFAULT_FRONTEND_ORIGIN } from "./utils/constants.js";
 
 /** Porta HTTP configurável, com 3000 como valor local padrão. */
@@ -20,6 +24,13 @@ const jwtSecret = process.env.JWT_SECRET;
 /** Origem frontend permitida pelo servidor CORS. */
 const frontendOrigin =
   process.env.FRONTEND_ORIGIN ?? DEFAULT_FRONTEND_ORIGIN;
+/** Fornecedores da IA docente, opcionais para manter a API disponível sem chat. */
+const curriculumAIProviders =
+  process.env.GEMINI_API_KEY?.trim() && process.env.GROQ_API_KEY?.trim()
+    ? createCurriculumAIProviders(readCurriculumAIConfig(), {
+        geminiFallback: false,
+      })
+    : undefined;
 
 // Evita iniciar o servidor com uma porta fora do intervalo TCP válido.
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -50,6 +61,7 @@ const app = buildApp({
   curriculumReview: createCurriculumReviewRepository(pool),
   studentProfiles: createStudentProfileRepository(pool),
   studentLearning: createStudentLearningRepository(pool),
+  curriculumAIProviders,
   jwtSecret,
   frontendOrigin,
 });

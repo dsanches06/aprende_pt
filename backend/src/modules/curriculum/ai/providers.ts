@@ -1,6 +1,6 @@
 import { GeminiProvider } from "./gemini.provider.js";
 import { GroqProvider } from "./groq.provider.js";
-import type { JsonGenerationProvider } from "./ai-provider.js";
+import type { CurriculumAIProvider } from "./ai-provider.js";
 import { AIConfigurationError } from "./errors.js";
 
 /** Configuração Gemini primária, alternativo Gemini e último recurso Groq. */
@@ -11,6 +11,10 @@ export type CurriculumAIConfig = {
   groqApiKey: string;
   groqModel: string;
   groqFallbackModels: string[];
+};
+
+export type CurriculumAIProviderOptions = {
+  geminiFallback?: boolean;
 };
 
 /** Lê uma variável de ambiente obrigatória sem expor o seu valor. */
@@ -53,12 +57,15 @@ export function readCurriculumAIConfig(
 /** Cria o encadeamento Gemini e os modelos Groq de último recurso. */
 export function createCurriculumAIProviders(
   config: CurriculumAIConfig,
-): JsonGenerationProvider[] {
+  options: CurriculumAIProviderOptions = {},
+): CurriculumAIProvider[] {
   return [
     new GeminiProvider({
       apiKey: config.geminiApiKey,
       model: config.geminiModel,
-      fallbackModel: config.geminiFallbackModel,
+      ...(options.geminiFallback === false
+        ? {}
+        : { fallbackModel: config.geminiFallbackModel }),
     }),
     ...[...new Set([config.groqModel, ...config.groqFallbackModels])].map(
       (model) =>

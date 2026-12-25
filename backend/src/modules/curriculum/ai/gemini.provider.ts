@@ -1,8 +1,11 @@
 import { GoogleGenAI } from "@google/genai";
 import type {
+  CurriculumAIProvider,
   JsonGenerationProvider,
   JsonGenerationRequest,
   JsonGenerationResponse,
+  TextGenerationChunkHandler,
+  TextGenerationRequest,
 } from "./ai-provider.js";
 import { AIConfigurationError, AIProviderError, isRetryableProviderError } from "./errors.js";
 
@@ -10,6 +13,9 @@ import { AIConfigurationError, AIProviderError, isRetryableProviderError } from 
 type GeminiClient = {
   models: {
     generateContent(request: GeminiGenerateContentRequest): Promise<{ text?: string }>;
+    generateContentStream?(
+      request: GeminiGenerateContentRequest,
+    ): Promise<AsyncIterable<{ text?: string }>>;
   };
 };
 
@@ -18,7 +24,7 @@ type GeminiGenerateContentRequest = {
   model: string;
   contents: string;
   config: {
-    responseMimeType: "application/json";
+    responseMimeType?: "application/json";
     temperature?: number;
     maxOutputTokens: number;
   };
@@ -48,7 +54,10 @@ function supportsTemperature(model: string): boolean {
 }
 
 /** Cliente Gemini com fallback entre modelos antes de passar ao próximo fornecedor. */
-export class GeminiProvider implements JsonGenerationProvider {
+export class GeminiProvider implements
+  JsonGenerationProvider,
+  CurriculumAIProvider
+{
   /** Nome público do fornecedor para registo e mensagens de erro. */
   readonly name = "Gemini";
   /** Modelo principal configurado para este fornecedor. */
@@ -79,6 +88,9 @@ export class GeminiProvider implements JsonGenerationProvider {
             /** Resposta produzida pelo cliente oficial Gemini. */
             const response = await sdkClient.models.generateContent(request);
             return { text: response.text };
+          },
+          async generateContentStream(request) {
+            return sdkClient.models.generateContentStream(request);
           },
         },
       };
@@ -149,5 +161,56 @@ export class GeminiProvider implements JsonGenerationProvider {
       "Não há modelos Gemini configurados.",
       new Error("Lista de modelos vazia."),
     );
+  }
+
+  /** Transmite a resposta em texto sem bufferizar o conteúdo completo. */
+  async streamText(
+    request: TextGenerationRequest,
+    onChunk: TextGenerationChunkHandler,
+  ): Promise<void> {
+    const generateContentStream =
+      this.client.models.generateContentStream;
+    if (!generateContentStream) {
+      throw new AIProviderError(
+        "O cliente Gemini não suporta respostas em streaming.",
+        new Error("Método generateContentStream indisponível."),
+      );
+    }
+
+    let hasText = false;
+    try {
+      const stream = await generateContentStream({
+        model: this.model,
+        contents: `${request.systemPrompt}\n\n${request.userPrompt}`,
+        config: {
+          maxOutputTokens: request.maxTokens,
+          ...(supportsTemperature(this.model)
+            ? { temperature: request.temperature }
+            : {}),
+        },
+      });
+
+      for await (const chunk of stream) {
+        const text = chunk.text ?? "";
+        if (!text) continue;
+        if (text.trim()) hasText = true;
+        await onChunk(text);
+      }
+
+      if (!hasText) {
+        throw new AIProviderError(
+          `Gemini ${this.model} devolveu uma resposta vazia.`,
+          new Error("Resposta vazia."),
+          { retryable: true },
+        );
+      }
+    } catch (error) {
+      if (error instanceof AIProviderError) throw error;
+      throw new AIProviderError(
+        `Falha ao transmitir a resposta do Gemini ${this.model}.`,
+        error,
+        { retryable: isRetryableProviderError(error) },
+      );
+    }
   }
 }
