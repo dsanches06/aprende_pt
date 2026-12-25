@@ -31,11 +31,12 @@ PRÓXIMAS ETAPAS
 4. Confirmar com cada escola qual dos temas opcionais de Matemática A deve ser incluído antes de gerar esse conteúdo.
 5. Reavaliar o acesso aos robots.txt do arquivo S3 da EduQA e do Estudo Autónomo; não consultar recursos enquanto as regras não puderem ser confirmadas.
 6. Quando o arquivo EduQA ficar acessível, recolher apenas links e metadados das provas. Confirmar licença por PDF antes de qualquer transferência ou importação.
-7. Verificar os termos e as licenças de RTP Ensina, NAU, PNL2027, Pordata e Eurostat antes de decidir se algum deles pode fornecer documentos reutilizáveis; páginas públicas, por si só, só permitem guardar referências.
-8. Verificar a remoção dos PDFs temporários em execuções reais, tanto após sucesso como após erro, e confirmar que os PDFs sem licença nunca são transferidos.
-9. Implementar OCR para PDFs digitalizados, com Português, depois de validar a extração de PDFs com camada de texto.
-10. Preparar a execução em produção: configurar DATABASE_URL e restantes variáveis no Vercel e decidir onde correr tarefas longas de ingestão, separadas dos pedidos HTTP da API.
-11. Fazer deploy e validar health, rotas da API, ligação à base de dados e execução controlada dos trabalhos.
+7. Integrar na Biblioteca a descoberta de PDFs e vídeos em fontes externas autorizadas, reutilizando a política de robots.txt e a validação de licença: guardar referências e metadados no PostgreSQL; transferir para armazenamento local apenas PDFs com licença aberta explícita (CC BY, CC BY-SA ou CC0) e guardar o texto extraído por página na base de dados. Registar URLs de vídeos sem descarregar os vídeos; não extrair nem copiar conteúdos quando a licença não permitir.
+8. Verificar os termos e as licenças de RTP Ensina, NAU, PNL2027, Pordata e Eurostat antes de decidir se algum deles pode fornecer documentos reutilizáveis; páginas públicas, por si só, só permitem guardar referências.
+9. Verificar a remoção dos PDFs temporários em execuções reais, tanto após sucesso como após erro, e confirmar que os PDFs sem licença nunca são transferidos.
+10. Implementar OCR para PDFs digitalizados, com Português, depois de validar a extração de PDFs com camada de texto.
+11. Preparar a execução em produção: configurar DATABASE_URL e restantes variáveis no Vercel e decidir onde correr tarefas longas de ingestão, separadas dos pedidos HTTP da API.
+12. Fazer deploy e validar health, rotas da API, ligação à base de dados e execução controlada dos trabalhos.
 
 NODE.JS E VERCEL
 - A documentação da Vercel consultada em 18/12/2026 indica Node.js 26.x como versão predefinida para projetos novos, e também suporta 24.x e 22.x.
