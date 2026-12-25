@@ -6,10 +6,13 @@ export const libraryResourceTypes = [
   "worksheet",
   "exam",
   "video",
-  "other",
 ] as const;
 
-export type LibraryResourceType = (typeof libraryResourceTypes)[number];
+export type NewLibraryResourceType = (typeof libraryResourceTypes)[number];
+
+export type LibraryResourceType =
+  | (typeof libraryResourceTypes)[number]
+  | "other";
 
 export type LibraryResource = {
   id: number;
@@ -31,7 +34,7 @@ export type NewLibraryResource =
       description: string;
       subject: string;
       schoolYear: string;
-      resourceType: Exclude<LibraryResourceType, "video">;
+      resourceType: Exclude<LibraryResourceType, "video" | "other">;
       file: File;
     }
   | {

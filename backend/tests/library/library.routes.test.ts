@@ -136,13 +136,14 @@ function multipartPayload(
   boundary: string,
   pdf: Buffer,
   mimeType = "application/pdf",
+  resourceType = "manual",
 ): Buffer {
   const fields = [
     ["title", "Manual de Matemática"],
     ["description", "Capítulo de números complexos."],
     ["subject", "Matemática A"],
     ["schoolYear", "12.º ano"],
-    ["resourceType", "manual"],
+    ["resourceType", resourceType],
   ]
     .map(
       ([name, value]) =>
@@ -250,6 +251,22 @@ test("Biblioteca guarda PDFs enviados e disponibiliza visualização e download"
   assert.equal(resource.originalFileName, "manual.pdf");
   assert.equal(resource.fileSize, pdf.length);
   assert.equal(resource.fileUrl, "/api/library/resources/1/file");
+
+  const unsupportedTypeResponse = await app.inject({
+    method: "POST",
+    url: "/api/teacher/library/resources",
+    headers: {
+      authorization: `Bearer ${teacherToken}`,
+      "content-type": "multipart/form-data; boundary=library-other-boundary",
+    },
+    payload: multipartPayload(
+      "library-other-boundary",
+      pdf,
+      "application/pdf",
+      "other",
+    ),
+  });
+  assert.equal(unsupportedTypeResponse.statusCode, 400);
 
   const viewResponse = await app.inject({
     method: "GET",

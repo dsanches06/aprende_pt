@@ -17,6 +17,7 @@ import {
   libraryService,
   type LibraryResource,
   type LibraryResourceType,
+  type NewLibraryResourceType,
   type NewLibraryResource,
 } from '../services/libraryService'
 
@@ -26,14 +27,13 @@ type CategoryFilter =
   | 'worksheets'
   | 'exams'
   | 'videos'
-  | 'other'
 
 type LibraryFormState = {
   title: string
   description: string
   subject: string
   schoolYear: string
-  resourceType: LibraryResourceType
+  resourceType: NewLibraryResourceType
   url: string
   file: File | null
 }
@@ -61,7 +61,6 @@ const categoryFilters: Array<{
   },
   { value: 'exams', label: 'Exames e Modelos', types: ['exam'] },
   { value: 'videos', label: 'Vídeos e Aulas', types: ['video'] },
-  { value: 'other', label: 'Outros Recursos', types: ['other'] },
 ]
 
 const initialForm: LibraryFormState = {

@@ -12,8 +12,8 @@ import {
 } from "../../utils/validation.js";
 import {
   LIBRARY_RESOURCE_TYPES,
-  type LibraryResourceType,
   type LibraryRepository,
+  type NewLibraryResourceType,
 } from "./library.types.js";
 
 export const MAX_LIBRARY_PDF_FILE_SIZE = 20 * 1024 * 1024;
@@ -29,12 +29,12 @@ type ResourceMetadata = {
   description: string | null;
   subject: string;
   schoolYear: string;
-  resourceType: LibraryResourceType;
+  resourceType: NewLibraryResourceType;
 };
 
 function isLibraryResourceType(
   value: unknown,
-): value is LibraryResourceType {
+): value is NewLibraryResourceType {
   return (
     typeof value === "string" &&
     LIBRARY_RESOURCE_TYPES.some((type) => type === value)
