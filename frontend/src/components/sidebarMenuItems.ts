@@ -20,11 +20,13 @@ type MenuItem = {
 
 const publicMenuItems: MenuItem[] = [
   { label: 'Início', to: '/', Icon: House },
+  { label: 'Biblioteca', to: '/biblioteca', Icon: LibraryBig },
   { label: 'Sobre', to: '/sobre', Icon: Info },
 ]
 
 const studentMenuItems: MenuItem[] = [
   { label: 'Início', to: '/', Icon: House },
+  { label: 'Biblioteca', to: '/biblioteca', Icon: LibraryBig },
   { label: 'Dashboard', Icon: LayoutDashboard },
   { label: 'Plano de Estudo', Icon: BookOpen },
   { label: 'Exercícios', Icon: ClipboardCheck },
@@ -35,7 +37,7 @@ const studentMenuItems: MenuItem[] = [
 
 const teacherMenuItems: MenuItem[] = [
   { label: 'Início', to: '/', Icon: House },
-  { label: 'Biblioteca', Icon: LibraryBig },
+  { label: 'Biblioteca', to: '/biblioteca', Icon: LibraryBig },
   { label: 'Planos de Estudo', Icon: BookOpen },
   { label: 'Avaliações', Icon: ClipboardCheck },
   { label: 'Análises', Icon: BarChart3 },

@@ -24,6 +24,14 @@ Endpoints iniciais:
 - `GET /health`
 - `GET /api/sources`
 - `GET /api/sources/:id`
+- `GET /api/library/resources`
+- `POST /api/teacher/library/resources` (professor autenticado)
+
+### Biblioteca
+
+A Biblioteca apresenta recursos guardados em `library_resources`. Professores podem adicionar PDFs até 20 MB ou registar vídeos através de um URL HTTPS. Os metadados ficam no PostgreSQL; os PDFs ficam em `backend/storage/library` (ou no diretório definido por `LIBRARY_STORAGE_DIR`). Esta pasta é ignorada pelo Git. Publica apenas materiais que tens autorização para partilhar.
+
+Para uma base já criada, aplica `database/postgresql/migrations/20261225_create_library_resources.sql`. A tabela também é criada por `database/postgresql/schema.sql` em instalações novas. O armazenamento local é adequado ao desenvolvimento e ao portefólio; num deploy, usa um volume persistente ou armazenamento de objetos.
 
 O catálogo está limitado à DGE, à EduQA e ao Estudo Autónomo. Para configurar a base local, cria `learn_plus_pt` ligado à base `postgres` e executa `database/postgresql/schema.sql` e `database/postgresql/seed.sql` ligados a `learn_plus_pt`. `reference_only` indica que se guarda a referência, não uma autorização para copiar o conteúdo.
 

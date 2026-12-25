@@ -57,30 +57,7 @@ function createApiError(payload: unknown, status: number): ApiError {
   return new ApiError(message, status, code);
 }
 
-/** Envia um pedido JSON e devolve o campo `data` validado pelo backend. */
-export async function apiRequest<T>(
-  path: string,
-  options: ApiRequestOptions = {},
-): Promise<T> {
-  /** Indica se o pedido inclui um corpo que deve ser serializado como JSON. */
-  const hasBody = options.body !== undefined;
-  /** Cabeçalhos comuns, com autenticação Bearer apenas quando fornecida. */
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    ...(hasBody ? { "Content-Type": "application/json" } : {}),
-    ...(options.token
-      ? { Authorization: `Bearer ${options.token}` }
-      : {}),
-  };
-
-  /** Resposta HTTP recebida do servidor da API. */
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method: options.method ?? "GET",
-    headers,
-    body: hasBody ? JSON.stringify(options.body) : undefined,
-    signal: options.signal,
-  });
-  /** Corpo JSON recebido, ou valor indefinido quando a resposta está vazia. */
+async function readApiResponse<T>(response: Response): Promise<T> {
   const responseText = await response.text();
   let payload: unknown;
 
@@ -107,6 +84,50 @@ export async function apiRequest<T>(
   }
 
   return payload.data as T;
+}
+
+/** Envia um pedido JSON e devolve o campo `data` validado pelo backend. */
+export async function apiRequest<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<T> {
+  /** Indica se o pedido inclui um corpo que deve ser serializado como JSON. */
+  const hasBody = options.body !== undefined;
+  /** Cabeçalhos comuns, com autenticação Bearer apenas quando fornecida. */
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...(hasBody ? { "Content-Type": "application/json" } : {}),
+    ...(options.token
+      ? { Authorization: `Bearer ${options.token}` }
+      : {}),
+  };
+
+  /** Resposta HTTP recebida do servidor da API. */
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: options.method ?? "GET",
+    headers,
+    body: hasBody ? JSON.stringify(options.body) : undefined,
+    signal: options.signal,
+  });
+  return readApiResponse<T>(response);
+}
+
+/** Envia um formulário multipart autenticado sem alterar o seu boundary. */
+export async function apiMultipartRequest<T>(
+  path: string,
+  token: string,
+  body: FormData,
+): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body,
+  });
+
+  return readApiResponse<T>(response);
 }
 
 /** Envia um pedido autenticado e processa eventos SSE de uma resposta textual. */

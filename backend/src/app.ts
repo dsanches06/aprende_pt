@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
+import multipart from "@fastify/multipart";
 import type { AuthRepository } from "./modules/auth/auth.types.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import sourcesRoutes from "./modules/sources/sources.routes.js";
@@ -12,6 +13,10 @@ import type { StudentProfileRepository } from "./modules/student/student-profile
 import studentLearningRoutes from "./modules/student/student-learning.routes.js";
 import type { StudentLearningRepository } from "./modules/student/student-learning.types.js";
 import type { StreamingTextGenerationProvider } from "./modules/curriculum/ai/ai-provider.js";
+import libraryRoutes, {
+  MAX_LIBRARY_PDF_FILE_SIZE,
+} from "./modules/library/library.routes.js";
+import type { LibraryRepository } from "./modules/library/library.types.js";
 import { DEFAULT_FRONTEND_ORIGIN } from "./utils/constants.js";
 
 /** Opções de criação da aplicação e dependências necessárias às rotas. */
@@ -23,6 +28,8 @@ type BuildAppOptions = {
   studentProfiles: StudentProfileRepository;
   studentLearning: StudentLearningRepository;
   curriculumAIProviders?: StreamingTextGenerationProvider[];
+  library?: LibraryRepository;
+  libraryStorageDirectory?: string;
   jwtSecret: string;
   frontendOrigin?: string;
 };
@@ -35,6 +42,15 @@ export function buildApp(options: BuildAppOptions) {
     origin: options.frontendOrigin ?? DEFAULT_FRONTEND_ORIGIN,
   });
   app.register(jwt, { secret: options.jwtSecret });
+  app.register(multipart, {
+    limits: {
+      fileSize: MAX_LIBRARY_PDF_FILE_SIZE,
+      files: 1,
+      fields: 5,
+      parts: 6,
+      fieldSize: 1500,
+    },
+  });
 
   // Indica que o processo HTTP está ativo, sem testar dependências externas.
   app.get("/health", async () => ({ status: "ok" }));
@@ -56,6 +72,13 @@ export function buildApp(options: BuildAppOptions) {
     profileRepository: options.studentProfiles,
     repository: options.studentLearning,
   });
+  if (options.library) {
+    app.register(libraryRoutes, {
+      authRepository: options.auth,
+      repository: options.library,
+      storageDirectory: options.libraryStorageDirectory,
+    });
+  }
 
   return app;
 }
