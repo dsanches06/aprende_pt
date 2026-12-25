@@ -19,10 +19,18 @@ export type StudyPlanStatus =
   | "completed"
   | "archived";
 
+export type StudyPlanLearningObjective = {
+  id: number;
+  code: string | null;
+  description: string;
+  status: "pending" | "validated";
+};
+
 export type StudyPlanSubtopic = {
   id: number;
   name: string;
   description: string | null;
+  learningObjectives: StudyPlanLearningObjective[];
 };
 
 export type StudyPlanTopic = {
@@ -74,13 +82,22 @@ export type CreateStudyPlanInput = {
   durationWeeks: number;
   startDate: string;
   endDate: string;
+  observations: string;
+  weekObservations: string[];
   audienceType: StudyPlanAudienceType;
   audienceLabel: string | null;
   studentIds: number[];
   topicSelections: StudyPlanTopicSelection[];
+  learningObjectiveIds: number[];
+  competencyIds: number[];
+  libraryResourceIds: number[];
   sessions: StudyPlanSessionInput[];
   status: "draft" | "active";
   aiGenerated: boolean;
+};
+
+export type UpdateStudyPlanInput = Omit<CreateStudyPlanInput, "sessions"> & {
+  sessions: Array<StudyPlanSessionInput & { id?: number }>;
 };
 
 export type StudyPlanTopicSummary = {
@@ -120,13 +137,52 @@ export type StudyPlanSession = StudyPlanSessionInput & {
   status: "planned" | "in_progress" | "completed" | "cancelled";
 };
 
+export type StudyPlanSelectedObjective = StudyPlanLearningObjective & {
+  subtopic: string;
+};
+
+export type StudyPlanCompetency = {
+  id: number;
+  name: string;
+};
+
+export type StudyPlanResource = {
+  id: number;
+  title: string;
+  description: string | null;
+  subject: string;
+  schoolYear: string;
+  resourceType:
+    | "manual"
+    | "summary"
+    | "worksheet"
+    | "exam"
+    | "video"
+    | "other";
+  url: string | null;
+  fileUrl: string | null;
+};
+
 export type StudyPlanDetail = StudyPlanListItem & {
   sessions: StudyPlanSession[];
   students: StudyPlanStudentOption[];
+  observations: string;
+  weekObservations: string[];
+  learningObjectives: StudyPlanSelectedObjective[];
+  competencies: StudyPlanCompetency[];
+  resources: StudyPlanResource[];
 };
+
+export type StudyPlanUpdateResult =
+  | { kind: "updated"; plan: StudyPlanDetail }
+  | { kind: "not_found" }
+  | { kind: "not_editable" }
+  | { kind: "invalid_references" }
+  | { kind: "protected_sessions" };
 
 export interface StudyPlanRepository {
   listCurriculum(schoolYearId?: number): Promise<StudyPlanSchoolYear[]>;
+  listCompetencies(): Promise<StudyPlanCompetency[]>;
   listStudents(schoolYearId: number): Promise<StudyPlanStudentOption[]>;
   listPlans(teacherId: number): Promise<StudyPlanListItem[]>;
   findById(teacherId: number, id: number): Promise<StudyPlanDetail | null>;
@@ -134,4 +190,9 @@ export interface StudyPlanRepository {
     teacherId: number,
     input: CreateStudyPlanInput,
   ): Promise<StudyPlanDetail | null>;
+  update(
+    teacherId: number,
+    id: number,
+    input: UpdateStudyPlanInput,
+  ): Promise<StudyPlanUpdateResult>;
 }

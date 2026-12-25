@@ -27,9 +27,11 @@ Endpoints iniciais:
 - `GET /api/library/resources`
 - `POST /api/teacher/library/resources` (professor autenticado)
 - `GET /api/teacher/study-plans/catalog` (professor autenticado)
+- `GET /api/teacher/study-plans/competencies` (professor autenticado)
 - `GET /api/teacher/study-plans/students?schoolYearId=:id` (professor autenticado)
 - `GET /api/teacher/study-plans` (professor autenticado)
 - `GET /api/teacher/study-plans/:planId` (professor autenticado)
+- `PUT /api/teacher/study-plans/:planId` (professor autenticado; edita planos ativos ou rascunhos)
 - `POST /api/teacher/study-plans/schedule-suggestions` (professor autenticado)
 - `POST /api/teacher/study-plans` (professor autenticado)
 
@@ -41,9 +43,11 @@ Para uma base já criada, aplica `database/postgresql/migrations/20261225_create
 
 ### Planos de Estudo
 
-O painel docente em `/professor/planos-de-estudo` permite criar planos em quatro etapas: informações básicas, seleção de conteúdos curriculares, organização de sessões e revisão/publicação. Os temas e subtemas são sempre carregados de `school_years`, `subjects`, `topics` e `subtopics`; a IA apenas propõe sessões para os IDs selecionados e o professor pode editá-las ou organizá-las manualmente. As sugestões requerem `GEMINI_API_KEY` e `GROQ_API_KEY` e usam a mesma ordem Gemini/Groq configurada para as restantes funcionalidades de IA.
+O painel docente em `/professor/planos-de-estudo` permite criar e editar planos em quatro etapas compactas: informações básicas, conteúdos/temas/competências e recursos, organização semanal e revisão/publicação. Temas e subtemas vêm de `school_years`, `subjects`, `topics` e `subtopics`; as competências independentes desses conteúdos vêm de `study_competencies` e os recursos adicionais são associados a registos existentes na Biblioteca. A Biblioteca disponibiliza atualmente manuais, resumos, fichas, exames e vídeos. A IA apenas propõe sessões para os IDs curriculares selecionados; o professor pode editar as atividades, datas, tarefas e observações de cada semana. Os campos obrigatórios bloqueiam o avanço até estarem preenchidos, e a revisão exige confirmação antes de guardar ou publicar.
 
-Planos, temas, sessões e alunos são guardados no PostgreSQL numa transação. Para uma base já criada, aplica `database/postgresql/migrations/20261225_add_study_plan_creation.sql`; instalações novas recebem a estrutura através de `database/postgresql/schema.sql`.
+Em bases já existentes, aplica `database/postgresql/migrations/20261225_add_study_plan_competencies.sql` para criar o catálogo e as associações de competências.
+
+Planos, temas, competências, recursos, sessões, observações semanais e alunos são guardados no PostgreSQL numa transação. Para uma base já criada, aplica por esta ordem `database/postgresql/migrations/20261225_create_library_resources.sql`, `database/postgresql/migrations/20261225_add_study_plan_creation.sql` e `database/postgresql/migrations/20261225_expand_study_plan_details.sql`; instalações novas recebem a estrutura através de `database/postgresql/schema.sql`.
 
 O catálogo está limitado à DGE, à EduQA e ao Estudo Autónomo. Para configurar a base local, cria `learn_plus_pt` ligado à base `postgres` e executa `database/postgresql/schema.sql` e `database/postgresql/seed.sql` ligados a `learn_plus_pt`. `reference_only` indica que se guarda a referência, não uma autorização para copiar o conteúdo.
 

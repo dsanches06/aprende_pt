@@ -14,10 +14,23 @@ export type StudyPlanStatus =
   | "completed"
   | "archived";
 
+export type StudyPlanLearningObjective = {
+  id: number;
+  code: string | null;
+  description: string;
+  status: "pending" | "validated";
+};
+
+export type StudyPlanCompetency = {
+  id: number;
+  name: string;
+};
+
 export type StudyPlanSubtopic = {
   id: number;
   name: string;
   description: string | null;
+  learningObjectives: StudyPlanLearningObjective[];
 };
 
 export type StudyPlanTopic = {
@@ -67,13 +80,22 @@ export type StudyPlanInput = {
   durationWeeks: number;
   startDate: string;
   endDate: string;
+  observations: string;
+  weekObservations: string[];
   audienceType: StudyPlanAudienceType;
   audienceLabel: string | null;
   studentIds: number[];
   topicSelections: StudyPlanTopicSelection[];
+  learningObjectiveIds: number[];
+  competencyIds: number[];
+  libraryResourceIds: number[];
   sessions: StudyPlanSessionInput[];
   status: "draft" | "active";
   aiGenerated: boolean;
+};
+
+export type StudyPlanUpdateInput = Omit<StudyPlanInput, "sessions"> & {
+  sessions: Array<StudyPlanSessionInput & { id?: number }>;
 };
 
 export type StudyPlanListItem = {
@@ -111,11 +133,34 @@ export type StudyPlanDetail = StudyPlanListItem & {
     }
   >;
   students: StudyPlanStudent[];
+  observations: string;
+  weekObservations: string[];
+  competencies: StudyPlanCompetency[];
+  learningObjectives: Array<
+    StudyPlanLearningObjective & { subtopic: string }
+  >;
+  resources: Array<{
+    id: number;
+    title: string;
+    description: string | null;
+    subject: string;
+    schoolYear: string;
+    resourceType: "manual" | "summary" | "worksheet" | "exam" | "video" | "other";
+    url: string | null;
+    fileUrl: string | null;
+  }>;
 };
 
 function listCatalog(token: string, signal?: AbortSignal) {
   return apiRequest<StudyPlanSchoolYear[]>(
     "/api/teacher/study-plans/catalog",
+    { token, signal },
+  );
+}
+
+function listCompetencies(token: string, signal?: AbortSignal) {
+  return apiRequest<StudyPlanCompetency[]>(
+    "/api/teacher/study-plans/competencies",
     { token, signal },
   );
 }
@@ -160,11 +205,21 @@ function create(token: string, input: StudyPlanInput) {
   });
 }
 
+function update(token: string, id: number, input: StudyPlanUpdateInput) {
+  return apiRequest<StudyPlanDetail>(`/api/teacher/study-plans/${id}`, {
+    method: "PUT",
+    token,
+    body: input,
+  });
+}
+
 export const studyPlanService = {
   listCatalog,
+  listCompetencies,
   listStudents,
   listPlans,
   findPlan,
   suggestSchedule,
   create,
+  update,
 };

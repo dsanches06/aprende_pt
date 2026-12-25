@@ -6,6 +6,7 @@ import type {
   StudyPlanPurpose,
   StudyPlanSchoolYear,
   StudyPlanTopicSelection,
+  UpdateStudyPlanInput,
 } from "./study-plans.types.js";
 
 const purposes: StudyPlanPurpose[] = [
@@ -91,7 +92,6 @@ export function parseStudyPlanHeader(
   if (
     !title ||
     title.length > 200 ||
-    !goal ||
     goal.length > 1000 ||
     !isPositiveSafeInteger(value.subjectId) ||
     !purpose ||
@@ -219,15 +219,67 @@ export function hasValidCurriculumSelection(
   });
 }
 
+export function hasValidLearningObjectiveSelection(
+  years: StudyPlanSchoolYear[],
+  subjectId: number,
+  topicSelections: StudyPlanTopicSelection[],
+  learningObjectiveIds: number[],
+): boolean {
+  const subject = years
+    .flatMap((year) => year.subjects)
+    .find((item) => item.id === subjectId);
+  if (!subject) return false;
+
+  const selectedSubtopicIds = new Set(
+    topicSelections.flatMap((selection) => selection.subtopicIds),
+  );
+  const validObjectiveIds = new Set(
+    subject.topics.flatMap((topic) =>
+      topic.subtopics
+        .filter((subtopic) => selectedSubtopicIds.has(subtopic.id))
+        .flatMap((subtopic) =>
+          subtopic.learningObjectives.map((objective) => objective.id),
+        ),
+    ),
+  );
+  return learningObjectiveIds.every((id) => validObjectiveIds.has(id));
+}
+
 export function parseCreateStudyPlanInput(
   value: unknown,
 ): CreateStudyPlanInput | undefined {
   if (!isRecord(value)) return undefined;
   const header = parseStudyPlanHeader(value);
   const topicSelections = parseTopicSelections(value.topicSelections);
+  const learningObjectiveIds = value.learningObjectiveIds;
+  const competencyIds = value.competencyIds;
+  const libraryResourceIds = value.libraryResourceIds;
+  const observations =
+    typeof value.observations === "string" ? value.observations.trim() : "";
+  const weekObservations = value.weekObservations;
   if (
     !header ||
     !topicSelections ||
+    !Array.isArray(learningObjectiveIds) ||
+    learningObjectiveIds.length > 100 ||
+    learningObjectiveIds.some((id) => !isPositiveSafeInteger(id)) ||
+    new Set(learningObjectiveIds).size !== learningObjectiveIds.length ||
+    !Array.isArray(competencyIds) ||
+    competencyIds.length > 100 ||
+    competencyIds.some((id) => !isPositiveSafeInteger(id)) ||
+    new Set(competencyIds).size !== competencyIds.length ||
+    !Array.isArray(libraryResourceIds) ||
+    libraryResourceIds.length > 100 ||
+    libraryResourceIds.some((id) => !isPositiveSafeInteger(id)) ||
+    new Set(libraryResourceIds).size !== libraryResourceIds.length ||
+    typeof value.observations !== "string" ||
+    observations.length > 2000 ||
+    !Array.isArray(weekObservations) ||
+    weekObservations.length !== header.durationWeeks ||
+    weekObservations.some(
+      (observation) =>
+        typeof observation !== "string" || observation.trim().length > 1000,
+    ) ||
     typeof value.aiGenerated !== "boolean" ||
     !Array.isArray(value.sessions) ||
     value.sessions.length === 0 ||
@@ -290,7 +342,43 @@ export function parseCreateStudyPlanInput(
   return {
     ...header,
     topicSelections,
+    learningObjectiveIds,
+    competencyIds,
+    libraryResourceIds,
+    observations,
+    weekObservations: weekObservations.map((observation) => observation.trim()),
     sessions,
     aiGenerated: value.aiGenerated,
+  };
+}
+
+export function parseUpdateStudyPlanInput(
+  value: unknown,
+): UpdateStudyPlanInput | undefined {
+  if (!isRecord(value)) return undefined;
+  const input = parseCreateStudyPlanInput(value);
+  if (!input || !Array.isArray(value.sessions)) return undefined;
+
+  const sessionIds: Array<number | undefined> = [];
+  for (const entry of value.sessions) {
+    if (!isRecord(entry)) return undefined;
+    if (entry.id === undefined) {
+      sessionIds.push(undefined);
+      continue;
+    }
+    if (!isPositiveSafeInteger(entry.id)) return undefined;
+    sessionIds.push(entry.id);
+  }
+  const existingIds = sessionIds.filter(
+    (id): id is number => id !== undefined,
+  );
+  if (new Set(existingIds).size !== existingIds.length) return undefined;
+
+  return {
+    ...input,
+    sessions: input.sessions.map((session, index) => ({
+      ...session,
+      ...(sessionIds[index] === undefined ? {} : { id: sessionIds[index] }),
+    })),
   };
 }

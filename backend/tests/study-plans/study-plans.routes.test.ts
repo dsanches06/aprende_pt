@@ -14,6 +14,8 @@ import type {
   StudyPlanDetail,
   StudyPlanRepository,
   StudyPlanSchoolYear,
+  StudyPlanUpdateResult,
+  UpdateStudyPlanInput,
 } from "../../src/modules/study-plans/study-plans.types.js";
 
 const teacher: AuthUser = {
@@ -29,6 +31,11 @@ const student: AuthUser = {
   id: 3,
   userType: "student",
 };
+const competencies = [
+  { id: 1, name: "Compreender e aplicar conceitos matemáticos" },
+  { id: 2, name: "Resolver problemas com rigor" },
+  { id: 3, name: "Interpretar e analisar resultados" },
+];
 const schoolYear: StudyPlanSchoolYear = {
   id: 5,
   name: "12.º ano",
@@ -42,7 +49,14 @@ const schoolYear: StudyPlanSchoolYear = {
           id: 100,
           name: "Funções",
           description: null,
-          subtopics: [{ id: 1000, name: "Limites", description: null }],
+          subtopics: [
+            {
+              id: 1000,
+              name: "Limites",
+              description: null,
+              learningObjectives: [],
+            },
+          ],
         },
       ],
     },
@@ -59,8 +73,13 @@ const planInput: CreateStudyPlanInput = {
   endDate: "2027-01-28",
   audienceType: "class",
   audienceLabel: "12.º A",
+  observations: "",
+  weekObservations: ["", "", "", ""],
   studentIds: [],
   topicSelections: [{ topicId: 100, subtopicIds: [1000] }],
+  learningObjectiveIds: [],
+  competencyIds: [1],
+  libraryResourceIds: [],
   sessions: [
     {
       topicId: 100,
@@ -107,6 +126,11 @@ const plan: StudyPlanDetail = {
     },
   ],
   students: [],
+  observations: "",
+  weekObservations: ["", "", "", ""],
+  learningObjectives: [],
+  competencies: competencies.slice(0, 1),
+  resources: [],
 };
 
 function createApp() {
@@ -158,8 +182,11 @@ function createApp() {
   };
   let createCalls = 0;
   let receivedInput: CreateStudyPlanInput | undefined;
+  let updateCalls = 0;
+  let receivedUpdateInput: UpdateStudyPlanInput | undefined;
   const repository: StudyPlanRepository = {
     listCurriculum: async () => [schoolYear],
+    listCompetencies: async () => competencies,
     listStudents: async () => [],
     listPlans: async () => [plan],
     findById: async () => plan,
@@ -167,6 +194,14 @@ function createApp() {
       createCalls += 1;
       receivedInput = input;
       return plan;
+    },
+    update: async (_teacherId, _id, input): Promise<StudyPlanUpdateResult> => {
+      updateCalls += 1;
+      receivedUpdateInput = input;
+      return {
+        kind: "updated",
+        plan: { ...plan, title: input.title },
+      };
     },
   };
   const app = buildApp({
@@ -182,6 +217,8 @@ function createApp() {
     app,
     getCreateCalls: () => createCalls,
     getReceivedInput: () => receivedInput,
+    getUpdateCalls: () => updateCalls,
+    getReceivedUpdateInput: () => receivedUpdateInput,
   };
 }
 
@@ -197,6 +234,11 @@ test("o catálogo e os planos de estudo exigem um professor ativo", async (t) =>
     url: "/api/teacher/study-plans/catalog",
     headers: { authorization: `Bearer ${teacherToken}` },
   });
+  const competenciesResponse = await app.inject({
+    method: "GET",
+    url: "/api/teacher/study-plans/competencies",
+    headers: { authorization: `Bearer ${teacherToken}` },
+  });
   const forbiddenResponse = await app.inject({
     method: "GET",
     url: "/api/teacher/study-plans",
@@ -205,6 +247,8 @@ test("o catálogo e os planos de estudo exigem um professor ativo", async (t) =>
 
   assert.equal(catalogResponse.statusCode, 200);
   assert.deepEqual(catalogResponse.json().data, [schoolYear]);
+  assert.equal(competenciesResponse.statusCode, 200);
+  assert.deepEqual(competenciesResponse.json().data, competencies);
   assert.equal(forbiddenResponse.statusCode, 403);
 });
 
@@ -230,6 +274,18 @@ test("cria o plano apenas quando as referências curriculares são válidas", as
   assert.equal(invalidResponse.statusCode, 400);
   assert.equal(getCreateCalls(), 0);
 
+  const invalidObjectiveResponse = await app.inject({
+    method: "POST",
+    url: "/api/teacher/study-plans",
+    headers,
+    payload: {
+      ...planInput,
+      learningObjectiveIds: [5000],
+    },
+  });
+  assert.equal(invalidObjectiveResponse.statusCode, 400);
+  assert.equal(getCreateCalls(), 0);
+
   const createdResponse = await app.inject({
     method: "POST",
     url: "/api/teacher/study-plans",
@@ -240,4 +296,31 @@ test("cria o plano apenas quando as referências curriculares são válidas", as
   assert.equal(createdResponse.json().data.id, plan.id);
   assert.equal(getCreateCalls(), 1);
   assert.deepEqual(getReceivedInput(), planInput);
+});
+
+test("encaminha a edição do plano existente com os IDs das sessões", async (t) => {
+  const { app, getUpdateCalls, getReceivedUpdateInput } = createApp();
+  await app.ready();
+  t.after(async () => app.close());
+  const token = app.jwt.sign({ sub: String(teacher.id) });
+  const title = "Plano com título corrigido";
+  const response = await app.inject({
+    method: "PUT",
+    url: `/api/teacher/study-plans/${plan.id}`,
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      ...planInput,
+      title,
+      sessions: planInput.sessions.map((session) => ({
+        ...session,
+        id: plan.sessions[0].id,
+      })),
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().data.title, title);
+  assert.equal(getUpdateCalls(), 1);
+  assert.equal(getReceivedUpdateInput()?.title, title);
+  assert.equal(getReceivedUpdateInput()?.sessions[0].id, plan.sessions[0].id);
 });

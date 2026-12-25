@@ -6,9 +6,11 @@ import type { JsonGenerationProvider } from "../curriculum/ai/ai-provider.js";
 import { isRecord, parsePositiveId } from "../../utils/validation.js";
 import {
   hasValidCurriculumSelection,
+  hasValidLearningObjectiveSelection,
   parseCreateStudyPlanInput,
   parseStudyPlanHeader,
   parseTopicSelections,
+  parseUpdateStudyPlanInput,
 } from "./study-plan-input.js";
 import { suggestStudyPlanSchedule } from "./study-plan-ai.js";
 import type { StudyPlanRepository } from "./study-plans.types.js";
@@ -30,6 +32,14 @@ const studyPlanRoutes: FastifyPluginAsync<StudyPlanRouteOptions> = async (
     { preHandler },
     async () => ({
       data: await options.repository.listCurriculum(),
+    }),
+  );
+
+  app.get(
+    "/api/teacher/study-plans/competencies",
+    { preHandler },
+    async () => ({
+      data: await options.repository.listCompetencies(),
     }),
   );
 
@@ -244,6 +254,22 @@ const studyPlanRoutes: FastifyPluginAsync<StudyPlanRouteOptions> = async (
           },
         });
       }
+      if (
+        !hasValidLearningObjectiveSelection(
+          curriculum,
+          input.subjectId,
+          input.topicSelections,
+          input.learningObjectiveIds,
+        )
+      ) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_STUDY_PLAN_OBJECTIVE",
+            message:
+              "As competências têm de pertencer aos subtemas selecionados.",
+          },
+        });
+      }
 
       const plan = await options.repository.create(teacherId, input);
       if (!plan) {
@@ -251,11 +277,141 @@ const studyPlanRoutes: FastifyPluginAsync<StudyPlanRouteOptions> = async (
           error: {
             code: "INVALID_STUDY_PLAN_REFERENCES",
             message:
-              "A disciplina, os temas ou os alunos selecionados já não estão disponíveis.",
+              "A disciplina, os conteúdos, os recursos ou os alunos selecionados já não estão disponíveis.",
           },
         });
       }
       return reply.code(201).send({ data: plan });
+    },
+  );
+
+  app.put<{
+    Params: { planId: string };
+    Body: unknown;
+  }>(
+    "/api/teacher/study-plans/:planId",
+    { preHandler },
+    async (request, reply) => {
+      const teacherId = parsePositiveId(request.user.sub);
+      const planId = parsePositiveId(request.params.planId);
+      if (teacherId === undefined) {
+        return reply.code(401).send({
+          error: {
+            code: "UNAUTHORIZED",
+            message: "O token de autenticação é inválido.",
+          },
+        });
+      }
+      if (planId === undefined) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_STUDY_PLAN_ID",
+            message: "O identificador do plano tem de ser positivo.",
+          },
+        });
+      }
+
+      const input = parseUpdateStudyPlanInput(request.body);
+      if (!input) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_STUDY_PLAN",
+            message: "Confirma os campos do plano e a organização semanal.",
+          },
+        });
+      }
+
+      const plan = await options.repository.findById(teacherId, planId);
+      if (!plan) {
+        return reply.code(404).send({
+          error: {
+            code: "STUDY_PLAN_NOT_FOUND",
+            message: "O plano de estudo não foi encontrado.",
+          },
+        });
+      }
+
+      if (plan.status !== "draft" && plan.status !== "active") {
+        return reply.code(409).send({
+          error: {
+            code: "STUDY_PLAN_NOT_EDITABLE",
+            message: "Só é possível editar planos ativos ou rascunhos.",
+          },
+        });
+      }
+
+      const curriculum = await options.repository.listCurriculum();
+      if (
+        !hasValidCurriculumSelection(
+          curriculum,
+          input.subjectId,
+          input.topicSelections,
+        )
+      ) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_STUDY_PLAN_CURRICULUM",
+            message: "Os temas e subtemas têm de pertencer à disciplina selecionada.",
+          },
+        });
+      }
+      if (
+        !hasValidLearningObjectiveSelection(
+          curriculum,
+          input.subjectId,
+          input.topicSelections,
+          input.learningObjectiveIds,
+        )
+      ) {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_STUDY_PLAN_OBJECTIVE",
+            message:
+              "As competências têm de pertencer aos subtemas selecionados.",
+          },
+        });
+      }
+
+      const result = await options.repository.update(
+        teacherId,
+        planId,
+        input,
+      );
+      if (result.kind === "not_found") {
+        return reply.code(404).send({
+          error: {
+            code: "STUDY_PLAN_NOT_FOUND",
+            message: "O plano de estudo não foi encontrado.",
+          },
+        });
+      }
+      if (result.kind === "not_editable") {
+        return reply.code(409).send({
+          error: {
+            code: "STUDY_PLAN_NOT_EDITABLE",
+            message: "Só é possível editar planos ativos ou rascunhos.",
+          },
+        });
+      }
+      if (result.kind === "invalid_references") {
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_STUDY_PLAN_REFERENCES",
+            message:
+              "A disciplina, os conteúdos, os recursos ou os alunos selecionados já não estão disponíveis.",
+          },
+        });
+      }
+      if (result.kind === "protected_sessions") {
+        return reply.code(409).send({
+          error: {
+            code: "STUDY_PLAN_SESSIONS_IN_PROGRESS",
+            message:
+              "Não é possível remover sessões que já foram iniciadas, concluídas ou canceladas.",
+          },
+        });
+      }
+      return { data: result.plan };
     },
   );
 
