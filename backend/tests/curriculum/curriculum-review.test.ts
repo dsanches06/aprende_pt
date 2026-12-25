@@ -454,7 +454,7 @@ test("avaliação por pergunta valida a decisão e o limite das observações", 
   }
 });
 
-test("CORS permite a origem configurada do frontend", async (t) => {
+test("CORS permite preflight PUT da origem configurada do frontend", async (t) => {
   const app = createTestApp();
   t.after(async () => app.close());
 
@@ -463,7 +463,7 @@ test("CORS permite a origem configurada do frontend", async (t) => {
     url: "/api/auth/login",
     headers: {
       origin: "http://localhost:5173",
-      "access-control-request-method": "POST",
+      "access-control-request-method": "PUT",
     },
   });
 
@@ -471,6 +471,12 @@ test("CORS permite a origem configurada do frontend", async (t) => {
   assert.equal(
     response.headers["access-control-allow-origin"],
     "http://localhost:5173",
+  );
+  assert.ok(
+    response.headers["access-control-allow-methods"]
+      ?.split(",")
+      .map((method) => method.trim())
+      .includes("PUT"),
   );
 });
 

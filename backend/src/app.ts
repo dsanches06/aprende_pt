@@ -47,6 +47,7 @@ export function buildApp(options: BuildAppOptions) {
   const app = Fastify({ logger: options.logger ?? false });
   app.register(cors, {
     origin: options.frontendOrigin ?? DEFAULT_FRONTEND_ORIGIN,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH"],
   });
   app.register(jwt, { secret: options.jwtSecret });
   app.register(multipart, {
