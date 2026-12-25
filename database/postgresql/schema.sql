@@ -348,6 +348,10 @@ CREATE TABLE IF NOT EXISTS study_plans (
     goal TEXT,
     type VARCHAR(30) NOT NULL DEFAULT 'weekly',
     status VARCHAR(30) NOT NULL DEFAULT 'draft',
+    purpose VARCHAR(30) NOT NULL DEFAULT 'revision',
+    duration_weeks SMALLINT NOT NULL DEFAULT 4,
+    audience_type VARCHAR(30) NOT NULL DEFAULT 'class',
+    audience_label VARCHAR(200),
     start_date DATE NOT NULL,
     end_date DATE,
     ai_generated BOOLEAN NOT NULL DEFAULT FALSE,
@@ -356,7 +360,13 @@ CREATE TABLE IF NOT EXISTS study_plans (
     CONSTRAINT chk_study_plans_type
         CHECK (type IN ('weekly', 'monthly', 'custom')),
     CONSTRAINT chk_study_plans_status
-        CHECK (status IN ('draft', 'active', 'completed', 'archived')),
+        CHECK (status IN ('draft', 'active', 'paused', 'completed', 'archived')),
+    CONSTRAINT chk_study_plans_purpose
+        CHECK (purpose IN ('exam_preparation', 'revision', 'reinforcement', 'personalized')),
+    CONSTRAINT chk_study_plans_duration_weeks
+        CHECK (duration_weeks BETWEEN 1 AND 52),
+    CONSTRAINT chk_study_plans_audience_type
+        CHECK (audience_type IN ('class', 'students', 'group')),
     CONSTRAINT chk_study_plans_dates
         CHECK (end_date IS NULL OR end_date >= start_date),
     CONSTRAINT fk_study_plans_users
@@ -366,6 +376,21 @@ CREATE TABLE IF NOT EXISTS study_plans (
 
 CREATE INDEX IF NOT EXISTS ix_study_plans_user_status
     ON study_plans (user_id, status);
+
+CREATE TABLE IF NOT EXISTS study_plan_students (
+    study_plan_id INTEGER NOT NULL,
+    student_id INTEGER NOT NULL,
+    PRIMARY KEY (study_plan_id, student_id),
+    CONSTRAINT fk_study_plan_students_plans
+        FOREIGN KEY (study_plan_id) REFERENCES study_plans (id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_study_plan_students_users
+        FOREIGN KEY (student_id) REFERENCES users (id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS ix_study_plan_students_student_id
+    ON study_plan_students (student_id);
 
 CREATE TABLE IF NOT EXISTS study_plan_subjects (
     study_plan_id INTEGER NOT NULL,

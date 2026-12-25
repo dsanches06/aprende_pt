@@ -38,7 +38,11 @@ const studentMenuItems: MenuItem[] = [
 const teacherMenuItems: MenuItem[] = [
   { label: 'Início', to: '/', Icon: House },
   { label: 'Biblioteca', to: '/biblioteca', Icon: LibraryBig },
-  { label: 'Planos de Estudo', Icon: BookOpen },
+  {
+    label: 'Planos de Estudo',
+    to: '/professor/planos-de-estudo',
+    Icon: BookOpen,
+  },
   { label: 'Avaliações', Icon: ClipboardCheck },
   { label: 'Análises', Icon: BarChart3 },
   { label: 'Painel do Professor', to: '/professor', Icon: UserRound },

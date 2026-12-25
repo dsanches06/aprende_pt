@@ -12,11 +12,16 @@ import studentProfileRoutes from "./modules/student/student-profile.routes.js";
 import type { StudentProfileRepository } from "./modules/student/student-profile.types.js";
 import studentLearningRoutes from "./modules/student/student-learning.routes.js";
 import type { StudentLearningRepository } from "./modules/student/student-learning.types.js";
-import type { StreamingTextGenerationProvider } from "./modules/curriculum/ai/ai-provider.js";
+import type {
+  JsonGenerationProvider,
+  StreamingTextGenerationProvider,
+} from "./modules/curriculum/ai/ai-provider.js";
 import libraryRoutes, {
   MAX_LIBRARY_PDF_FILE_SIZE,
 } from "./modules/library/library.routes.js";
 import type { LibraryRepository } from "./modules/library/library.types.js";
+import studyPlanRoutes from "./modules/study-plans/study-plans.routes.js";
+import type { StudyPlanRepository } from "./modules/study-plans/study-plans.types.js";
 import { DEFAULT_FRONTEND_ORIGIN } from "./utils/constants.js";
 
 /** Opções de criação da aplicação e dependências necessárias às rotas. */
@@ -28,8 +33,10 @@ type BuildAppOptions = {
   studentProfiles: StudentProfileRepository;
   studentLearning: StudentLearningRepository;
   curriculumAIProviders?: StreamingTextGenerationProvider[];
+  studyPlanAIProviders?: JsonGenerationProvider[];
   library?: LibraryRepository;
   libraryStorageDirectory?: string;
+  studyPlans?: StudyPlanRepository;
   jwtSecret: string;
   frontendOrigin?: string;
 };
@@ -77,6 +84,13 @@ export function buildApp(options: BuildAppOptions) {
       authRepository: options.auth,
       repository: options.library,
       storageDirectory: options.libraryStorageDirectory,
+    });
+  }
+  if (options.studyPlans) {
+    app.register(studyPlanRoutes, {
+      authRepository: options.auth,
+      repository: options.studyPlans,
+      aiProviders: options.studyPlanAIProviders,
     });
   }
 

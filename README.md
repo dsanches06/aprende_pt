@@ -26,12 +26,24 @@ Endpoints iniciais:
 - `GET /api/sources/:id`
 - `GET /api/library/resources`
 - `POST /api/teacher/library/resources` (professor autenticado)
+- `GET /api/teacher/study-plans/catalog` (professor autenticado)
+- `GET /api/teacher/study-plans/students?schoolYearId=:id` (professor autenticado)
+- `GET /api/teacher/study-plans` (professor autenticado)
+- `GET /api/teacher/study-plans/:planId` (professor autenticado)
+- `POST /api/teacher/study-plans/schedule-suggestions` (professor autenticado)
+- `POST /api/teacher/study-plans` (professor autenticado)
 
 ### Biblioteca
 
 A Biblioteca apresenta recursos guardados em `library_resources`. Professores podem adicionar PDFs até 20 MB ou registar vídeos através de um URL HTTPS. Os metadados ficam no PostgreSQL; os PDFs ficam em `backend/storage/library` (ou no diretório definido por `LIBRARY_STORAGE_DIR`). Esta pasta é ignorada pelo Git. Publica apenas materiais que tens autorização para partilhar.
 
 Para uma base já criada, aplica `database/postgresql/migrations/20261225_create_library_resources.sql`. A tabela também é criada por `database/postgresql/schema.sql` em instalações novas. O armazenamento local é adequado ao desenvolvimento e ao portefólio; num deploy, usa um volume persistente ou armazenamento de objetos.
+
+### Planos de Estudo
+
+O painel docente em `/professor/planos-de-estudo` permite criar planos em quatro etapas: informações básicas, seleção de conteúdos curriculares, organização de sessões e revisão/publicação. Os temas e subtemas são sempre carregados de `school_years`, `subjects`, `topics` e `subtopics`; a IA apenas propõe sessões para os IDs selecionados e o professor pode editá-las ou organizá-las manualmente. As sugestões requerem `GEMINI_API_KEY` e `GROQ_API_KEY` e usam a mesma ordem Gemini/Groq configurada para as restantes funcionalidades de IA.
+
+Planos, temas, sessões e alunos são guardados no PostgreSQL numa transação. Para uma base já criada, aplica `database/postgresql/migrations/20261225_add_study_plan_creation.sql`; instalações novas recebem a estrutura através de `database/postgresql/schema.sql`.
 
 O catálogo está limitado à DGE, à EduQA e ao Estudo Autónomo. Para configurar a base local, cria `learn_plus_pt` ligado à base `postgres` e executa `database/postgresql/schema.sql` e `database/postgresql/seed.sql` ligados a `learn_plus_pt`. `reference_only` indica que se guarda a referência, não uma autorização para copiar o conteúdo.
 

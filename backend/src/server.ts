@@ -6,6 +6,7 @@ import { createSourceRepository } from "./modules/sources/source.repository.js";
 import { createStudentProfileRepository } from "./modules/student/student-profile.repository.js";
 import { createStudentLearningRepository } from "./modules/student/student-learning.repository.js";
 import { createLibraryRepository } from "./modules/library/library.repository.js";
+import { createStudyPlanRepository } from "./modules/study-plans/study-plans.repository.js";
 import {
   createCurriculumAIProviders,
   readCurriculumAIConfig,
@@ -64,7 +65,9 @@ const app = buildApp({
   studentLearning: createStudentLearningRepository(pool),
   library: createLibraryRepository(pool),
   libraryStorageDirectory: process.env.LIBRARY_STORAGE_DIR,
+  studyPlans: createStudyPlanRepository(pool),
   curriculumAIProviders,
+  studyPlanAIProviders: curriculumAIProviders,
   jwtSecret,
   frontendOrigin,
 });

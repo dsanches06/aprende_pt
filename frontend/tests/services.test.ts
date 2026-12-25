@@ -4,6 +4,7 @@ import { curriculumReviewService } from "../src/services/curriculumReviewService
 import { sourcesService } from "../src/services/sourcesService";
 import { studentLearningService } from "../src/services/studentLearningService";
 import { studentProfileService } from "../src/services/studentProfileService";
+import { studyPlanService } from "../src/services/studyPlanService";
 
 /** Cria uma resposta JSON com o envelope de sucesso usado pela API. */
 function jsonResponse(data: unknown): Response {
@@ -348,6 +349,88 @@ describe("serviços da API", () => {
     );
     expect(fetchMock.mock.calls[5]?.[1]?.body).toBe(
       JSON.stringify({ contentIds: [1], decision: "approve" }),
+    );
+  });
+
+  it("usa os endpoints autenticados para consultar e criar planos de estudo", async () => {
+    const planInput = {
+      title: "Preparação para exame",
+      goal: "Consolidar funções.",
+      subjectId: 10,
+      purpose: "exam_preparation" as const,
+      durationType: "4_weeks" as const,
+      durationWeeks: 4,
+      startDate: "2027-01-01",
+      endDate: "2027-01-28",
+      audienceType: "class" as const,
+      audienceLabel: "12.º A",
+      studentIds: [],
+      topicSelections: [{ topicId: 100, subtopicIds: [1000] }],
+      sessions: [
+        {
+          topicId: 100,
+          subtopicId: 1000,
+          title: "Rever limites",
+          description: "",
+          date: "2027-01-01",
+          durationMinutes: 45,
+        },
+      ],
+      status: "draft" as const,
+      aiGenerated: false,
+    };
+    const detail = {
+      id: 8,
+      title: planInput.title,
+      sessions: [],
+      students: [],
+    };
+    const fetchMock = mockApiResponses(
+      [],
+      [],
+      [],
+      detail,
+      [planInput.sessions[0]],
+      detail,
+    );
+
+    await expect(
+      studyPlanService.listCatalog("teacher-token"),
+    ).resolves.toEqual([]);
+    await expect(
+      studyPlanService.listStudents("teacher-token", 5),
+    ).resolves.toEqual([]);
+    await expect(
+      studyPlanService.listPlans("teacher-token"),
+    ).resolves.toEqual([]);
+    await expect(
+      studyPlanService.findPlan("teacher-token", 8),
+    ).resolves.toEqual(detail);
+    await expect(
+      studyPlanService.suggestSchedule("teacher-token", planInput),
+    ).resolves.toEqual(planInput.sessions);
+    await expect(
+      studyPlanService.create("teacher-token", planInput),
+    ).resolves.toEqual(detail);
+
+    expect(fetchMock.mock.calls.map(([url]) => requestPath(url))).toEqual([
+      "/api/teacher/study-plans/catalog",
+      "/api/teacher/study-plans/students",
+      "/api/teacher/study-plans",
+      "/api/teacher/study-plans/8",
+      "/api/teacher/study-plans/schedule-suggestions",
+      "/api/teacher/study-plans",
+    ]);
+    expect(new URL(String(fetchMock.mock.calls[1]?.[0])).search).toBe(
+      "?schoolYearId=5",
+    );
+    for (const [, options] of fetchMock.mock.calls) {
+      expect(options?.headers).toMatchObject({
+        Authorization: "Bearer teacher-token",
+      });
+    }
+    expect(fetchMock.mock.calls[4]?.[1]?.body).toBe(
+      JSON.stringify(planInput),
     );
   });
 });
