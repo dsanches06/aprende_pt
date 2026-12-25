@@ -312,6 +312,8 @@ test("fila de revisão exige JWT e papel docente ativo", async (t) => {
       totalContents: 0,
       page: 2,
       pageSize: 7,
+      status: "validated",
+      search: "complex",
       stats: {
         total: 0,
         pending: 0,
@@ -346,6 +348,8 @@ test("fila de revisão exige JWT e papel docente ativo", async (t) => {
     totalContents: 0,
     page: 1,
     pageSize: 10,
+    status: "all",
+    search: "",
     stats: {
       total: 0,
       pending: 0,
